@@ -75,6 +75,7 @@ make cover-unit      # покриття без Docker
 make cover           # покриття з інтеграційними (Docker)
 make test-integration
 make e2e             # Docker + Node.js
+make test            # усі рівні одним викликом: unit + integration + e2e
 make mutation        # звіти в reports/mutation/*.json
 python ai/task-3/fault-injection.py   # ручні баги; Docker + Node.js, триває десятки хвилин, змінює й повертає файли через git checkout
 ```

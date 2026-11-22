@@ -6,7 +6,7 @@
 #
 #   unit        fast tests, no Docker
 #   integration tests on a real PostgreSQL started by Testcontainers (needs Docker)
-#   test        unit + integration
+#   test        unit + integration + e2e (needs Docker, Node.js)
 #   smoke       Docker Compose: PostgreSQL, Redis, migrations, the services, and the user flow through the API
 #   cover       statement coverage per package from unit + integration tests (needs Docker)
 #   cover-unit  the same from unit tests only
@@ -131,6 +131,7 @@ cmd_integration() {
 cmd_test() {
 	cmd_unit
 	cmd_integration
+	cmd_e2e
 }
 
 cmd_build() {

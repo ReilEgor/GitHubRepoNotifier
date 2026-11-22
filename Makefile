@@ -45,7 +45,7 @@ unit: ## Run unit tests with the race detector (no Docker)
 test-integration: ## Run integration tests on a real PostgreSQL (needs Docker)
 	@$(CHECK) integration
 
-test: ## Run unit and integration tests (needs Docker)
+test: ## Run all test levels: unit, integration and e2e (needs Docker and Node.js)
 	@$(CHECK) test
 
 build: ## Build all services into bin/

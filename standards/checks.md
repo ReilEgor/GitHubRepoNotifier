@@ -17,7 +17,7 @@
 | 7 | Згенерований код (protobuf, wire) актуальний | `buf generate`, `wire`, `git status` | `generate-check` | | | ✔ |
 | 8 | Smoke-тест на Docker Compose | `scripts/check.sh smoke` | `smoke` | | | ✔ |
 
-`make check` запускає перевірки 1–5, тобто все, що не потребує Docker. `make test` запускає `unit` і `test-integration`. Перевірки 6–8 потребують запущеного Docker і виконуються в CI; локально їх запускають вручну тією самою командою. Рішення — [ADR-0008](../docs/adr/0008-environment-and-integration-tests.md).
+`make check` запускає перевірки 1–5, тобто все, що не потребує Docker. `make test` запускає всі рівні тестів: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js); швидкий прогін без Docker — `make unit`. Перевірки 6–8 потребують запущеного Docker і виконуються в CI; локально їх запускають вручну тією самою командою. Рішення — [ADR-0008](../docs/adr/0008-environment-and-integration-tests.md).
 
 Перевірки 1–4 виконуються окремо в кожному модулі (`shared`, `services/subscription`, `services/tracking`, `services/notification`): у кожного свій `go.mod` і свій `.go-arch-lint.yml`. Конфігурація лінтера одна — `.golangci.yml` у корені.
 

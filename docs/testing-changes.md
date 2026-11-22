@@ -147,6 +147,7 @@ make cover-unit      # покриття без Docker
 make cover           # покриття з інтеграційними (Docker)
 make test-integration
 make e2e             # Docker + Node.js; звіт у e2e/playwright-report
+make test            # усі рівні одним викликом: unit + integration + e2e
 make mutation        # звіти в reports/mutation/*.json
 ```
 
