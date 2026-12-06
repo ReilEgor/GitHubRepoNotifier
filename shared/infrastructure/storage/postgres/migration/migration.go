@@ -71,7 +71,7 @@ func Up(ctx context.Context, dsn string, seq Sequence) error {
 
 	err = m.Up()
 	if err != nil && !errors.Is(err, migrate.ErrNoChange) {
-		return fmt.Errorf("%s: apply %s: %w", op, seq.Table, err)
+		return fmt.Errorf("%s: %w", op, err)
 	}
 	version, _, err := m.Version()
 	if err != nil && !errors.Is(err, migrate.ErrNilVersion) {
