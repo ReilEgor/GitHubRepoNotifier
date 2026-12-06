@@ -1,0 +1,9 @@
+# The build needs only the Go workspace; everything else stays out of the context.
+*
+!go.work
+!go.work.sum
+!shared/
+!services/
+**/*_test.go
+**/testdata/
+**/mocks/

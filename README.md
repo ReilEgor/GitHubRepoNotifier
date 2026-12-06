@@ -154,7 +154,7 @@ ER-схеми — у [docs/spec/data.md](docs/spec/data.md), оновлення 
 | Лінтер і статичний аналіз | `golangci-lint` v2.12.1, конфігурація в `.golangci.yml` |
 | Перевірка меж шарів | `go-arch-lint` v1.15.0, конфігурація в кожному модулі |
 | Тести | стандартний пакет `testing`, запуск із детектором гонок |
-| Git-hooks | `.githooks/pre-commit`, `.githooks/pre-push` |
+| Git-hooks | `.githooks/pre-commit`, `.githooks/commit-msg`, `.githooks/pre-push` |
 | CI | GitHub Actions |
 
 **План** — з'явиться разом із відповідним кодом, кожен вибір буде зафіксовано ADR у `docs/adr/`:
@@ -184,7 +184,7 @@ ER-схеми — у [docs/spec/data.md](docs/spec/data.md), оновлення 
 │   └── notification/       відправник листів
 ├── shared/                 спільний код: контракти повідомлень, логер, /health і /version
 ├── scripts/check.sh        усі перевірки; його викликають Makefile, hooks і CI
-├── .githooks/              pre-commit і pre-push
+├── .githooks/              pre-commit, commit-msg і pre-push
 ├── .github/workflows/      CI
 ├── docs/audit.md           аудит структури та залежностей
 ├── standards/              власні інженерні стандарти
@@ -227,7 +227,7 @@ make check      # усі перевірки
 
 | Команда | Що робить |
 |---|---|
-| `make setup` | встановлює `golangci-lint` і `go-arch-lint`, вмикає hooks |
+| `make setup` | встановлює інструменти зафіксованих версій, вмикає hooks; `make setup-lint` — лише `golangci-lint` і `go-arch-lint` |
 | `make fmt` | форматує код |
 | `make fmt-check` | перевіряє формат, нічого не змінюючи |
 | `make lint` | лінтер і статичний аналіз у кожному модулі |
@@ -238,6 +238,7 @@ make check      # усі перевірки
 | `make generate` | перегенерує protobuf і wire |
 | `make generate-check` | падає, якщо згенерований код застарів |
 | `make build` | збирає сервіси в `bin/`, вшиваючи хеш коміту для `/version` |
+| `make images` | збирає Docker-образ кожного сервісу без push (потрібен Docker) |
 | `make smoke` | Docker Compose: міграції, сервіси, шлях підписка → підтвердження → список → відписка (потрібен Docker, у CI) |
 | `make check` | формат, лінтер, межі шарів, `unit`, `build` — те, що запускають hooks; Docker не потрібен |
 | `make run-subscription`, `run-tracking`, `run-notification` | запускає один сервіс |

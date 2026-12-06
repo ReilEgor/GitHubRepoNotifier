@@ -11,14 +11,12 @@ BUF_VERSION           := v1.71.0
 
 CHECK := sh scripts/check.sh
 
-.PHONY: help setup fmt fmt-check lint arch unit test-integration test build generate generate-check smoke e2e cover cover-unit mutation check run-subscription run-tracking run-notification clean
+.PHONY: help setup setup-lint fmt fmt-check lint arch unit test-integration test build generate generate-check smoke e2e cover cover-unit mutation images check run-subscription run-tracking run-notification clean
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | awk -F '\t' '{ printf "  %-18s %s\n", $$1, $$2 }'
 
-setup: ## Install pinned tools and enable git hooks
-	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	go install github.com/fe3dback/go-arch-lint@$(GO_ARCH_LINT_VERSION)
+setup: setup-lint ## Install pinned tools and enable git hooks
 	go install github.com/google/wire/cmd/wire@$(WIRE_VERSION)
 	go install github.com/go-gremlins/gremlins/cmd/gremlins@$(GREMLINS_VERSION)
 	go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
@@ -26,6 +24,10 @@ setup: ## Install pinned tools and enable git hooks
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)
 	git config core.hooksPath .githooks
 	chmod +x .githooks/* scripts/*.sh
+
+setup-lint: ## Install only the formatter, linter and layer checker (what CI's Linting job needs)
+	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
+	go install github.com/fe3dback/go-arch-lint@$(GO_ARCH_LINT_VERSION)
 
 fmt: ## Format the code
 	@$(CHECK) fmt
@@ -71,6 +73,9 @@ cover-unit: ## Statement coverage per package from unit tests only (no Docker)
 
 mutation: ## Mutation testing with gremlins on the critical packages; reports in reports/mutation
 	@$(CHECK) mutation
+
+images: ## Build the Docker image of every service without pushing it (needs Docker)
+	@$(CHECK) images
 
 check: fmt-check lint arch unit build ## Run everything the hooks run (no Docker)
 

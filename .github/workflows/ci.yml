@@ -1,38 +1,83 @@
 name: CI
 
+# Every job calls scripts/check.sh through make, the same commands the git hooks run (ADR-0004).
+# The job names are the required checks of the main ruleset: renaming a job means updating the ruleset too.
+
 on:
   push:
     branches: [ "main" ]
   pull_request:
     branches: [ "**" ]
+    # edited: a pull request title changed after a green run is checked again.
+    types: [ opened, synchronize, reopened, edited ]
+
+# The workflow only reads the repository; a job that needs more asks for it itself.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run; runs on main are never cancelled.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint:
     name: Linting
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        module:
-          - services/subscription
-          - services/tracking
-          - services/notification
-          - shared
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.25'
           cache: false
-      - name: Run golangci-lint (${{ matrix.module }})
-        uses: golangci/golangci-lint-action@v9
+      - name: Install the pinned formatter, linter and layer checker
+        run: |
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          make setup-lint
+      - name: Style (gofumpt, gci, golines)
+        run: make fmt-check
+      - name: Lint (golangci-lint, with the integration build tag)
+        run: make lint
+      - name: Layer boundaries (go-arch-lint)
+        run: make arch
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
         with:
-          version: v2.12.1
-          working-directory: ${{ matrix.module }}
-          args: --timeout=5m --build-tags integration
-      - name: Install go-arch-lint
-        run: go install github.com/fe3dback/go-arch-lint@v1.15.0
-      - name: Run go-arch-lint (${{ matrix.module }})
-        run: go-arch-lint check --project-path ./${{ matrix.module }}
+          go-version: '1.25'
+          cache: false
+      - name: Build every service
+        run: make build
+
+  commit-messages:
+    name: Commit Messages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The title is passed through the environment, never pasted into the script: it is text anyone can write.
+      - name: Check every commit of the pull request or the push, and the pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # A push that creates the branch has no previous commit; then only the pushed commit is checked.
+          if [ "$BASE" = 0000000000000000000000000000000000000000 ]; then BASE="$HEAD~1"; fi
+          sh scripts/check.sh commits "$BASE" "$HEAD"
+
+  images:
+    name: Docker Images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image of every service without pushing it
+        run: make images
 
   unit-tests:
     name: Unit Tests

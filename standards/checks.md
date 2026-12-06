@@ -16,8 +16,10 @@
 | 6 | Інтеграційні тести на справжньому PostgreSQL | `go test -tags integration` + Testcontainers | `test-integration` | | | ✔ |
 | 7 | Згенерований код (protobuf, wire) актуальний | `buf generate`, `wire`, `git status` | `generate-check` | | | ✔ |
 | 8 | Smoke-тест на Docker Compose | `scripts/check.sh smoke` | `smoke` | | | ✔ |
+| 9 | Повідомлення коміту за [git-workflow.md](git-workflow.md); у CI — кожен коміт PR і заголовок PR | `scripts/check.sh commit-msg` / `commits` | — | ✔ | | ✔ |
+| 10 | Docker-образ кожного сервісу збирається (без push) | `docker build` з `Dockerfile` у корені | `images` | | | ✔ |
 
-`make check` запускає перевірки 1–5, тобто все, що не потребує Docker. `make test` запускає всі рівні тестів: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js); швидкий прогін без Docker — `make unit`. Перевірки 6–8 потребують запущеного Docker і виконуються в CI; локально їх запускають вручну тією самою командою. Рішення — [ADR-0008](../docs/adr/0008-environment-and-integration-tests.md).
+`make check` запускає перевірки 1–5, тобто все, що не потребує Docker. `make test` запускає всі рівні тестів: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js); швидкий прогін без Docker — `make unit`. Перевірки 6–8 і 10 потребують запущеного Docker і виконуються в CI; локально їх запускають вручну тією самою командою. Рішення — [ADR-0008](../docs/adr/0008-environment-and-integration-tests.md).
 
 Перевірки 1–4 виконуються окремо в кожному модулі (`shared`, `services/subscription`, `services/tracking`, `services/notification`): у кожного свій `go.mod` і свій `.go-arch-lint.yml`. Конфігурація лінтера одна — `.golangci.yml` у корені.
 
@@ -28,6 +30,7 @@
 | Hook | Файл | Що запускає |
 |---|---|---|
 | `pre-commit` | [`.githooks/pre-commit`](../.githooks/pre-commit) | перевірки 1, 2, 3 |
+| `commit-msg` | [`.githooks/commit-msg`](../.githooks/commit-msg) | перевірка 9 для одного повідомлення |
 | `pre-push` | [`.githooks/pre-push`](../.githooks/pre-push) | перевірки 4, 5 |
 
 Hooks лежать у репозиторії, тож їхні зміни проходять рецензію як код. Вмикаються командою `make setup`, яка виконує `git config core.hooksPath .githooks`.
@@ -77,6 +80,8 @@ Hooks лежать у репозиторії, тож їхні зміни про�
 | Інтеграційний тест | запустити пакет окремо: `cd services/<сервіс> && go test -tags integration ./internal/integration/` |
 | Згенерований код | `make generate` і закомітити результат |
 | Smoke | переглянути `bin/<сервіс>.smoke.log` |
+| Формат коміту | `git commit --amend` для останнього коміту, `git rebase -i` для старіших; заголовок PR — змінити в GitHub, CI перезапуститься сам |
+| Образ | `make images` локально; помилка зазвичай у `Dockerfile` або `.dockerignore`, який не пропустив потрібний файл |
 
 ## Доказ, що конвеєр блокує
 
