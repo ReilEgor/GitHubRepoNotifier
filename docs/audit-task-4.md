@@ -1,0 +1,151 @@
+# Аудит: Завдання 4 — CI блокує мердж, CD деплоїть на стейдж
+
+Чернетка, написана AI; автор перевіряє й править. Позначка **[заповнити]** — те, що з'явиться лише після дій автора (відкрити PR, змержити, зробити скріншот).
+
+| Що | Значення |
+|---|---|
+| Робота | PR #7 `ci: block merges without green CI and deploy main to staging`, влитий 2026-12-06 15:36 UTC, коміт мерджу `a2831b9` |
+| Стейдж | `https://stage.5-222-53-209.sslip.io` |
+| Скріншоти | [docs/audit-task-4/](audit-task-4/) |
+| Специфікація | [delivery.md](spec/delivery.md), критерії NFR-15…NFR-21 у [spec.md](../spec.md) |
+
+## 0. Як перевіряли
+
+- **Кожне порушення — окрема гілка `audit/<сценарій>` від `main` і окремий PR у `main`.** PR не мержаться і закриваються після аудиту. Окремий PR на порушення показує, що саме цей job ловить саме це порушення, і що кнопка merge заблокована ruleset-ом, а не чимось іншим.
+- Гілки актуальні відносно `main`, тож мердж блокує лише червоний CI, а не правило «гілка має бути актуальною».
+- Помилки нижче — з анотацій GitHub Actions на PR #8–#13 (той самий код, що в гілках `audit/c1…c7`) або відтворені локально тією самою ціллю `scripts/check.sh`, яку запускає job.
+- PR #8–#13 (`demo/ci-*`) були відкриті в `ci/delivery-pipeline`, а не в `main`; ruleset на них не діяв, кнопка merge була активна. Тому їх замінено PR із гілок `audit/*` і закрито.
+
+## 1. Захист `main`
+
+Ruleset репозиторію (стан за GitHub API `rules/branches/main`):
+
+| Правило | Значення |
+|---|---|
+| Зміна в `main` | лише через pull request |
+| Обов'язкові перевірки | `Linting`, `Build`, `Commit Messages`, `Docker Images`, `Unit Tests`, `Integration Tests`, `Generated Code Is Up To Date`, `Smoke Test on Docker Compose`, `End-to-End Tests (Playwright)`, `Test Coverage` |
+| Не обов'язкові | `Mutation Testing` (звіт без порога), `Publish` (на PR завжди skipped) |
+| Гілка актуальна перед мерджем | так |
+| Обхід | вимкнено для всіх |
+| Force push, видалення `main` | заборонено |
+| Способи мерджу | merge commit, squash |
+
+![ruleset](audit-task-4/01-ruleset.png) **[заповнити: скріншот сторінки ruleset]**
+
+**Що сталося по дорозі.** Ruleset вимагав перевірки за старими назвами job-ів: `Build and Smoke Test`, а потім `Linting (services/…)` після того, як матрицю лінтингу замінили одним job-ом. Нові назви ніколи не надсилали статус, тож PR #5 і PR #7 висіли в стані «Expected — Waiting for status to be reported» і не мержились, хоча весь CI був зелений. Це той ризик, про який попереджає [delivery.md](spec/delivery.md): перейменування job-а вимагає одночасно оновити ruleset.
+
+## 2. Локальні hooks
+
+Перевірено в робочій копії з `core.hooksPath=.githooks`.
+
+| Дія | Hook | Результат |
+|---|---|---|
+| Коміт, де `internal/usecase` посилається на `internal/repository/postgres` | `pre-commit` | відхилено: `Component usecase-impl shouldn't depend on …/internal/repository/postgres in …/usecase/postgres_store.go:5` |
+| Коміт з повідомленням `fixed stuff` | `commit-msg` | відхилено: `error: commit message: "fixed stuff" expected <type>(<scope>): <description>; …` |
+| Той самий коміт із `--no-verify` | — | прийнято: hooks обходяться локально, тому вирішальна перевірка — CI (розділ 3) |
+
+## 3. CI на pull request
+
+**[заповнити: номери PR після відкриття; скріншот кожного PR з червоним CI і сірою кнопкою merge]**
+
+| № | Гілка | Що змінено | PR | Job, що впав | Помилка | Merge |
+|---|---|---|---|---|---|---|
+| C0 | `audit/c0-clean` | посилання на runbook у `delivery.md` (контроль) | # | — (усе зелене) | — | дозволено |
+| C1 | `audit/c1-style` | невідформатована функція в `shared/buildinfo` | # | Linting | `error: shared is not formatted; run 'make fmt'` | заблоковано |
+| C2 | `audit/c2-lint` | `os.Remove("x")` без перевірки помилки | # | Linting | `Error return value of os.Remove is not checked (errcheck)` | заблоковано |
+| C3 | `audit/c3-arch` | use case імпортує PostgreSQL-репозиторій | # | Linting (крок `make arch`) | `Component usecase-impl shouldn't depend on …/internal/repository/postgres` | заблоковано |
+| C4 | `audit/c4-build` | змінна, що посилається на неоголошене `undefinedName` | # | Build, Linting, Unit, Integration, Coverage, Smoke, E2E, Docker Images | `shared/buildinfo/buildinfo.go:8: undefined: undefinedName` | заблоковано |
+| C5 | `audit/c5-test` | зламане очікування в тесті `/version` | # | Unit Tests, Integration Tests, Test Coverage | `--- FAIL: TestNewHandler/success_-_version_reports_the_build_commit` | заблоковано |
+| C6 | `audit/c6-migration` | `CREATE INDEX` у блокуючій міграції `000002` | # | Linting (крок `make migrations-check`) | `…/000002_demo_index.up.sql: an index is built in migrations/background/ with CREATE INDEX CONCURRENTLY` | заблоковано |
+| C7 | `audit/c7-commit-msg` | коміт `fixed stuff` | # | Commit Messages | `error: commit message: "fixed stuff" expected <type>(<scope>): <description>` | заблоковано |
+| C8 | `audit/c0-clean` | заголовок PR змінено на `update docs` після зеленого прогону | # | Commit Messages (перезапуск на `edited`) | заголовок PR не за форматом | заблоковано |
+| C9 | `audit/c9-generated` | ручна правка `wire_gen.go` | # | Generated Code Is Up To Date | `error: generated code is out of date; run 'make generate' and commit the result` | заблоковано |
+
+Не показано окремо: покриття нижче 80%. Job Test Coverage падає в C4 і C5, але через тести, що не компілюються чи падають, а не через поріг. Поріг перевірено в Завданні 3 ([audit-task-3.md](audit-task-3.md)).
+
+## 4. Спроби обійти
+
+| № | Спроба | Хто | Результат |
+|---|---|---|---|
+| B1 | `git push origin main` напряму | автор | **[заповнити]** очікується `remote: error: GH013: Repository rule violations found for refs/heads/main` |
+| B2 | коміт із `--no-verify` (C3) | AI | hook обійдено локально; CI ловить те саме порушення (C3) |
+| B3 | зміна заголовка PR після зеленого прогону (C8) | автор | **[заповнити]** тригер `pull_request: edited` перезапускає CI, Commit Messages червоний |
+| B4 | мердж PR із червоним CI | автор | **[заповнити]** кнопка неактивна, «Merging is blocked»; обходу для адміністратора немає |
+
+## 5. CD
+
+### D0. Перший деплой (PR #7)
+
+| Подія | Час, UTC |
+|---|---|
+| Мердж PR #7 | 15:36:18 |
+| Усі обов'язкові job-и зелені | 15:39:45 (≈3,5 хв) |
+| Publish: `error from registry: denied` (спроби 1–3) | 15:40–15:46 |
+| Publish зелений (спроба 4), образи `:a2831b9…` і `:main` у GHCR | 15:48:06 |
+| Агент встановлено на сервер, перший прохід | 15:59:05 |
+| `deployed a2831b9524e84119aa5b8960ad8f067dd27ba37d` | 15:59:28 |
+
+Перші три спроби Publish відхилив GHCR: у робочого токена прогону не було права писати в пакет. **[заповнити: що саме автор змінив у налаштуваннях пакета]** Агент на сервері встановлено після публікації, тож ці 23 хв від мерджу до деплою — разове налаштування, а не затримка конвеєра.
+
+Перевірка ззовні після деплою:
+
+```
+$ curl https://stage.5-222-53-209.sslip.io/version
+{"version":"a2831b9524e84119aa5b8960ad8f067dd27ba37d"}
+$ curl https://stage.5-222-53-209.sslip.io/readyz
+{"status":"ready"}
+$ curl http://stage.5-222-53-209.sslip.io/version   → 301 на https
+$ curl https://…/api/v1/subscriptions?email=…        → 401 без ключа
+```
+
+### D1. Звичайна зміна доходить сама
+
+PR із гілки `feat/subscriptions-by-user-index` (фонова міграція: індекс `(user_id, created_at DESC, id DESC)` для `ListByEmail`).
+
+| Подія | Час, UTC |
+|---|---|
+| Мердж | **[заповнити]** |
+| Publish зелений | **[заповнити]** |
+| Агент: `deploying <sha>` | **[заповнити]** |
+| `/version` = новий SHA | **[заповнити]** |
+
+## 6. Деплой без простою
+
+| № | Сценарій | Як | Очікування | Результат |
+|---|---|---|---|---|
+| Z1 | звичайний деплой під навантаженням | під час D1 `curl /readyz` і `/api/v1/subscriptions` раз на 0,5 с; рахувати не-`200` | 0 помилок; у журналі `green … next to blue`, `stopping blue` | **[заповнити]** |
+| Z2 | блокуюча міграція, що падає на даних стейджу | на стейджі створено користувача `z2-audit@example.com`; мердж `audit/z2-broken-migration` (`CHECK (email <> 'z2-audit@example.com')`). CI зелений, бо база CI порожня | green не стає healthy за 5 хв, агент прибирає його, blue працює; `/version` — старий SHA; SHA записано в `.failed` | **[заповнити]** |
+| Z2b | виправлення | позначка `dirty` прибрана за [README](../deploy/staging/README.md#міграція-впала-і-лишила-dirty); мердж `audit/z2-fix` | наступний коміт деплоїться | **[заповнити]** |
+| Z3 | фонова міграція не затримує готовність | журнал D1: `subscription: on <sha>` раніше за `subscription: background migrations` | трафік перемкнуто до побудови індексу | **[заповнити]** |
+| Z4 | відкат | `PIN_SHA=<попередній SHA>` у `.env`, наступний прохід агента | `/version` = попередній SHA без простою; після видалення `PIN_SHA` — знову `:main` | **[заповнити]** |
+
+Застереження до Z3: дані стейджу малі, тож індекс будується за мілісекунди. Сценарій показує **порядок** (перемикання раніше, ніж міграція), а не поведінку на великій таблиці.
+
+## 7. Межі доступу
+
+| Перевірка | Результат |
+|---|---|
+| `grep -nE "ssh\|scp\|5\.222\|sslip\|secrets\.\|DB_URL\|postgres://" .github/workflows/*.yml` | один збіг: `password: ${{ secrets.GITHUB_TOKEN }}` у кроці входу в GHCR (job Publish) |
+| Секрети репозиторію (Settings → Secrets and variables → Actions) | **[заповнити: скріншот, очікується порожній список]** |
+| Порти сервера ззовні (`Test-NetConnection`) | 5432, 6379, 8080, 8081, 8082, 9090 — закриті; 80, 443 — відкриті; 22 — лише з адреси автора (firewall Hetzner) |
+| Контейнери на сервері (`docker ps`) | назовні опубліковано лише `0.0.0.0:80` і `0.0.0.0:443` (Traefik); PostgreSQL і Redis — `5432/tcp`, `6379/tcp` без публікації |
+| Хто читає реєстр | сервер, classic PAT лише з `read:packages` |
+| Хто пише в реєстр | лише job Publish, `GITHUB_TOKEN` прогону з `packages: write` |
+
+## 8. Зрізані кути
+
+| # | Що | Статус |
+|---|---|---|
+| 1 | `pre-push` перевіряє робочу теку, а не коміти, що пушаться: гілки C4 і C5 пройшли push разом із чистою C0 | відкрито; CI ловить |
+| 2 | `compose.yaml`, `agent.sh` і юніти systemd потрапляють на сервер лише вручну (`scp`) | прийнято, у [delivery.md](spec/delivery.md) «Відомі межі» |
+| 3 | Логін GHCR на сервері зберігається у `~/.docker/config.json` без шифрування | прийнято; токен лише на читання |
+| 4 | Невдала блокуюча міграція лишає `dirty`; наступна версія не стартує, доки позначку не прибрано вручну | прийнято, процедура в README стейджу |
+| 5 | Actions `checkout@v4`, `setup-go@v5`, `setup-node@v4`, `upload-artifact@v4` працюють на Node.js 20, GitHub попереджає про його вилучення | відкрито |
+| 6 | Стейдж — одна машина, без бекапів баз | прийнято, «Відомі межі» |
+| 7 | Mutation Testing не блокує мердж | прийнято, порога немає |
+
+## 9. Що пропоную далі
+
+- Перевіряти в `pre-push` саме коміти, що пушаться (`git stash` або тимчасовий worktree на `<local sha>` з stdin hook-а).
+- Оновити actions до версій на Node.js 24.
+- Доставляти `compose.yaml` і `agent.sh` тим самим механізмом, що й образи (окремий образ конфігурації), щоб на сервері не лишалось ручних кроків.
