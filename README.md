@@ -234,7 +234,7 @@ make check      # усі перевірки
 | `make arch` | перевірка меж шарів у кожному модулі |
 | `make unit` | модульні тести з детектором гонок, без Docker |
 | `make test-integration` | інтеграційні тести на PostgreSQL у Testcontainers (потрібен Docker) |
-| `make test` | `unit` і `test-integration` |
+| `make test` | усі рівні: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js) |
 | `make generate` | перегенерує protobuf і wire |
 | `make generate-check` | падає, якщо згенерований код застарів |
 | `make build` | збирає сервіси в `bin/`, вшиваючи хеш коміту для `/version` |

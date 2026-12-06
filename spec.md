@@ -56,8 +56,13 @@ RepoNotifier стежить за релізами публічних репоз�
 | NFR-7 | Залежності між шарами спрямовані до `domain` | `make arch` |
 | NFR-8 | Запит простежується крізь сервіси | один `request_id` у логах усіх сервісів, що обробляли запит |
 | NFR-9 | Сервіс запускається й повідомляє, з якого коміту зібраний | `make smoke`: `/health` дає `200`, `/version` дорівнює `git rev-parse HEAD` |
+| NFR-10 | Покриття операторів `subscription` і `tracking` не нижче 80% | `COVER_MIN=80 COVER_GATED="services/subscription services/tracking" make cover` завершується з кодом `0` |
+| NFR-11 | Якість модульних тестів критичних пакетів виміряна мутаціями | `make mutation` створює JSON-звіт у `reports/mutation/` для кожного з 7 пакетів |
+| NFR-12 | Уся система перевіряється через публічне API з асертами | `make e2e` проходить; тести читають стан баз і кількість звернень до фейкового GitHub |
+| NFR-13 | Обмежувач частоти не лишає ключа без TTL і не затримує запит довше за 200 мс, коли Redis завис | `make unit` і `make test-integration` проходять; `429` на запит понад ліміт, `200` після вікна |
+| NFR-14 | Тести запускає той самий скрипт локально й у CI | `scripts/check.sh` має команди `unit`, `cover`, `mutation`, `e2e`; у CI є однойменні job |
 
-У Завданні 2 перевіряються FR-1, FR-2, FR-4, FR-7 (відповідь і видалення підписки), FR-8, NFR-1 (атомарність запису в `outbox_messages`), NFR-4, NFR-5, NFR-6, NFR-7, NFR-8 (між `subscription` і `tracking`), NFR-9. Критерії FR-3, FR-5, FR-6, NFR-2, NFR-3 і частину NFR-1 про публікацію відкладено до Завдання 3: вони потребують брокера, `notification` і ретранслятора.
+У Завданні 2 перевіряються FR-1, FR-2, FR-4, FR-7 (відповідь і видалення підписки), FR-8, NFR-1 (атомарність запису в `outbox_messages`), NFR-4, NFR-5, NFR-6, NFR-7, NFR-8 (між `subscription` і `tracking`), NFR-9. Критерії FR-3, FR-5, FR-6, NFR-2, NFR-3 і частину NFR-1 про публікацію відкладено до Завдання 3: вони потребують брокера, `notification` і ретранслятора. NFR-10…NFR-14 перевіряються автоматично в CI ([ADR-0009](docs/adr/0009-behavior-tests-mutation-and-e2e.md)); `make mutation` лише створює звіт і не має порога.
 
 ## 5. Деталі
 
@@ -69,5 +74,6 @@ RepoNotifier стежить за релізами публічних репоз�
 | [queries.md](docs/spec/queries.md) | SQL кожного методу репозиторію і транзакції, у яких він виконується |
 | [scenarios.md](docs/spec/scenarios.md) | SC-1…SC-6: діаграма послідовності, зміни даних по транзакціях, гілки збою |
 | [errors.md](docs/spec/errors.md) | як помилка стає відповіддю, каталог помилок, поведінка на збоях бази, `tracking`, GitHub і клієнта |
+| [testing.md](docs/spec/testing.md) | рівні тестів, покриття, мутації, E2E, відображення критеріїв на тести, відомі межі |
 | [glossary.md](docs/spec/glossary.md) | терміни предметної області |
 | [open-questions.md](docs/spec/open-questions.md) | невирішені питання |
