@@ -204,3 +204,31 @@ jobs:
           path: reports/mutation
           if-no-files-found: ignore
 
+  # CD ends here: the staging server pulls :main itself (ADR-0011). CI has no key, address or password of the server
+  # or its databases; the only write it makes is to the registry, with the token GitHub gives this run.
+  publish:
+    name: Publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Every required check; a red commit on main gets no image. Mutation Testing is a report, not a gate.
+    needs: [ lint, build, commit-messages, images, unit-tests, integration-tests, generated-code, smoke, e2e, coverage ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push the images tagged with the commit and with main
+        run: |
+          # A registry path is lower case; the owner name is not.
+          export IMAGE_PREFIX="ghcr.io/$(echo "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/reponotifier"
+          sh scripts/check.sh publish
+          {
+            echo "Published for $GITHUB_SHA:"
+            for s in subscription tracking notification; do echo "- \`$IMAGE_PREFIX-$s:$GITHUB_SHA\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"

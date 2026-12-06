@@ -2,7 +2,7 @@
 # Single entry point for every project check.
 # The Makefile, the git hooks and CI all call this script, so they run exactly the same commands.
 #
-# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|commit-msg|commits|migrations>
+# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|publish|commit-msg|commits|migrations>
 #
 #   unit        fast tests, no Docker
 #   integration tests on a real PostgreSQL started by Testcontainers (needs Docker)
@@ -13,6 +13,7 @@
 #   mutation    mutation testing with gremlins on the critical packages; reports go to reports/mutation
 #   e2e         Playwright tests against the whole system started like the smoke test (needs Docker, Node.js)
 #   images      the Docker image of every service, built and not pushed (needs Docker)
+#   publish     the images pushed to $IMAGE_PREFIX with the tags :<commit> and :main (CI on main only)
 #   commit-msg  FILE: the message of one commit is in the format of standards/git-workflow.md (the commit-msg hook)
 #   commits     BASE HEAD: every commit of the range and $PR_TITLE are in that format (CI)
 #   migrations  the migration files follow the blocking/background rules of docs/spec/delivery.md
@@ -535,6 +536,26 @@ cmd_images() {
 	done
 }
 
+# publish: builds the images and pushes each with two tags: :<commit>, immutable, which /version reports and a rollback
+# pins, and :main, which moves to the newest commit and which the staging agent watches (ADR-0011). Only CI runs it, on
+# main, after every required check passed; IMAGE_PREFIX is the registry path and docker is already logged in.
+cmd_publish() {
+	case "$IMAGE_PREFIX" in */*) ;; *)
+		echo "error: IMAGE_PREFIX must be a registry path such as ghcr.io/<owner>/reponotifier" >&2
+		exit 1
+		;;
+	esac
+	cmd_images
+	version=$(commit)
+	for s in $SERVICES; do
+		image=$IMAGE_PREFIX-$s
+		step "push $image:$version and :main"
+		docker push "$image:$version"
+		docker tag "$image:$version" "$image:main"
+		docker push "$image:main"
+	done
+}
+
 E2E_GITHUB_PORT=18099
 
 cmd_e2e() {
@@ -589,11 +610,12 @@ cover-unit) cmd_cover_unit ;;
 mutation) cmd_mutation ;;
 e2e) cmd_e2e ;;
 images) cmd_images ;;
+publish) cmd_publish ;;
 commit-msg) cmd_commit_msg "${2:-}" ;;
 commits) cmd_commits "${2:-}" "${3:-}" ;;
 migrations) cmd_migrations ;;
 *)
-	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|commit-msg|commits|migrations>" >&2
+	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|publish|commit-msg|commits|migrations>" >&2
 	exit 2
 	;;
 esac
