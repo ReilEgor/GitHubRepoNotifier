@@ -1,8 +1,6 @@
 # DEFENSE — Лабораторна 4: CI блокує мердж, CD деплоїть на стейдж
 
-> Чернетка нот для захисту; написана AI на прохання автора за аудитом і протоколами сесій, автор редагує й відповідає за текст. Попередні лабораторні: [DEFENSE-lab-1.md](DEFENSE-lab-1.md), [DEFENSE-lab-2.md](DEFENSE-lab-2.md), [DEFENSE-lab-3.md](DEFENSE-lab-3.md).
-
-**Студент:** Рейль Єгор Володимирович, ІП-45 · **Проєкт:** RepoNotifier · **PR:** [#7](https://github.com/ReilEgor/GitHubRepoNotifier/pull/7) (робота), PR з аудитом — гілка `docs/task-4-audit` · **Стейдж:** https://stage.5-222-53-209.sslip.io
+**Студент:** Рейль Єгор Володимирович, ІП-45 · **Проєкт:** RepoNotifier · **PR:** [#7](https://github.com/ReilEgor/GitHubRepoNotifier/pull/7) (робота), PR з аудитом — гілка `docs/task-4-audit`
 
 ## Як використано AI
 
