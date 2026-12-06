@@ -18,29 +18,27 @@
 
 ## 1. Захист `main`
 
-Ruleset репозиторію (стан за GitHub API `rules/branches/main`):
+Ruleset репозиторію, стан за GitHub API `rules/branches/main` після виправлення (2026-12-06 16:54 UTC):
 
 | Правило | Значення |
 |---|---|
 | Зміна в `main` | лише через pull request |
 | Обов'язкові перевірки | `Linting`, `Build`, `Commit Messages`, `Docker Images`, `Unit Tests`, `Integration Tests`, `Generated Code Is Up To Date`, `Smoke Test on Docker Compose`, `End-to-End Tests (Playwright)`, `Test Coverage` |
 | Не обов'язкові | `Mutation Testing` (звіт без порога), `Publish` (на PR завжди skipped) |
-| Гілка актуальна перед мерджем | так |
 | Обхід | вимкнено для всіх |
 | Force push, видалення `main` | заборонено |
-| Способи мерджу | merge commit, squash |
-
-![ruleset](audit-task-4/01-ruleset.png) **[заповнити: скріншот сторінки ruleset]**
 
 ### Знахідка аудиту: три перевірки не були обов'язковими
 
-Перший прогін PR #15–#22 показав, що ruleset не відповідає таблиці вище. За GitHub API на 2026-12-06 18:50 UTC обов'язковими були лише 7 перевірок: `Unit Tests`, `Build`, `Commit Messages`, `Docker Images`, `Integration Tests`, `Generated Code Is Up To Date`, `Smoke Test on Docker Compose`. Не вистачало `Linting`, `End-to-End Tests (Playwright)` і `Test Coverage`; також було `strict: false` (гілка могла відставати від `main`) і дозволено rebase.
+Перший прогін PR #15–#22 показав, що ruleset вимагає менше, ніж [delivery.md](spec/delivery.md). Обов'язковими були лише 7 перевірок: `Unit Tests`, `Build`, `Commit Messages`, `Docker Images`, `Integration Tests`, `Generated Code Is Up To Date`, `Smoke Test on Docker Compose`. Не вистачало `Linting`, `End-to-End Tests (Playwright)` і `Test Coverage`.
 
-Наслідок: на PR зі стилем, лінтом, межами шарів і правилом міграцій (C1, C2, C3, C6) CI був червоний, але GitHub писав **«Able to merge — Some non-required checks are failing»**, і кнопка merge була активна:
+Наслідок: на PR зі стилем, лінтом, межами шарів і правилом міграцій (C1 #15, C2 #16, C3 #17, C6 #20) CI був червоний, але GitHub писав **«Able to merge — Some non-required checks are failing»**, і кнопка merge була активна:
 
 ![C2 до виправлення ruleset: Linting червоний, мердж дозволено](audit-task-4/c2-before-ruleset-fix.png)
 
-Тобто CI ловив порушення, а захист `main` — ні. Виправлено в налаштуваннях ruleset **[заповнити: час]**; скріншоти C1, C2, C3, C6 у розділі 3 зроблено після виправлення.
+Тобто CI ловив порушення, а захист `main` — ні. Три перевірки додано в ruleset під час аудиту; після цього всі 10 job-ів зі специфікації обов'язкові, і C1, C2, C3, C6 блокуються так само, як C4, C5, C7, C9.
+
+Ще не збігаються зі специфікацією: вимога актуальності гілки вимкнена (`strict: false`), а серед способів мерджу дозволено rebase.
 
 **Що сталося по дорозі.** Ruleset вимагав перевірки за старими назвами job-ів: `Build and Smoke Test`, а потім `Linting (services/…)` після того, як матрицю лінтингу замінили одним job-ом. Нові назви ніколи не надсилали статус, тож PR #5 і PR #7 висіли в стані «Expected — Waiting for status to be reported» і не мержились, хоча весь CI був зелений. Це той ризик, про який попереджає [delivery.md](spec/delivery.md): перейменування job-а вимагає одночасно оновити ruleset.
 
@@ -71,17 +69,13 @@ Ruleset репозиторію (стан за GitHub API `rules/branches/main`):
 
 ### Скріншоти
 
-На кожному: червона перевірка з позначкою **Required**, статус «Required checks failing» і неактивна кнопка **Merge pull request**.
+На кожному: червона перевірка з позначкою **Required**, статус «Required checks failing» і неактивна кнопка **Merge pull request**. C1, C2, C3, C6 окремо не знімались: їх ловить той самий job `Linting`, який до виправлення ruleset не був обов'язковим (див. розділ 1).
 
 | № | Скріншот |
 |---|---|
 | C0 | **[заповнити: `c0.png` — усе зелене, мердж дозволено]** |
-| C1 | **[заповнити: `c1.png` після виправлення ruleset]** |
-| C2 | **[заповнити: `c2.png` після виправлення ruleset]** |
-| C3 | **[заповнити: `c3.png` після виправлення ruleset]** |
 | C4 | ![C4: Build і ще 7 job-ів червоні, мердж заблоковано](audit-task-4/c4.png) |
 | C5 | ![C5: Unit Tests, Integration Tests, Test Coverage червоні, мердж заблоковано](audit-task-4/c5.png) |
-| C6 | **[заповнити: `c6.png` після виправлення ruleset]** |
 | C7 | ![C7: Commit Messages червоний, мердж заблоковано](audit-task-4/c7.png) |
 | C8 | **[заповнити: `c8.png` — C0 із заголовком `update docs`]** |
 | C9 | ![C9: Generated Code Is Up To Date червоний, мердж заблоковано](audit-task-4/c9.png) |
