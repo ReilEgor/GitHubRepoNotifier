@@ -2,7 +2,7 @@
 # Single entry point for every project check.
 # The Makefile, the git hooks and CI all call this script, so they run exactly the same commands.
 #
-# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|publish|commit-msg|commits|migrations>
+# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|e2e-web|images|publish|commit-msg|commits|migrations>
 #
 #   unit        fast tests, no Docker
 #   integration tests on a real PostgreSQL started by Testcontainers (needs Docker)
@@ -12,6 +12,7 @@
 #   cover-unit  the same from unit tests only
 #   mutation    mutation testing with gremlins on the critical packages; reports go to reports/mutation
 #   e2e         Playwright tests against the whole system started like the smoke test (needs Docker, Node.js)
+#   e2e-web     the Playwright tests of the web page in Chromium, on the same system; not in CI (needs Docker, Node.js)
 #   images      the Docker image of every service, built and not pushed (needs Docker)
 #   publish     the images pushed to $IMAGE_PREFIX with the tags :<commit> and :main (CI on main only)
 #   commit-msg  FILE: the message of one commit is in the format of standards/git-workflow.md (the commit-msg hook)
@@ -563,11 +564,16 @@ cmd_publish() {
 
 E2E_GITHUB_PORT=18099
 
-cmd_e2e() {
+# e2e_run api|web: the Playwright tests of the API, or those of the web page (tag @browser) in Chromium.
+e2e_run() {
 	need node
 	need npm
 	step "install Playwright"
 	(cd e2e && npm ci --no-audit --no-fund)
+	if [ "$1" = web ]; then
+		step "install Chromium"
+		(cd e2e && npx playwright install chromium)
+	fi
 
 	fake_github_pid=""
 	trap 'kill "$fake_github_pid" 2>/dev/null || true; stack_down' EXIT INT TERM
@@ -590,13 +596,18 @@ cmd_e2e() {
 	# Every test sends its own X-Forwarded-For, so the tests do not share a rate limit; 127.0.0.1 is the trusted proxy.
 	STACK_GITHUB_API_URL="http://127.0.0.1:$E2E_GITHUB_PORT" STACK_RATE_LIMIT=5-M STACK_TRUSTED_PROXIES=127.0.0.1 stack_up
 
-	step "run the Playwright tests"
+	step "run the Playwright tests ($1)"
 	(cd e2e && \
+		E2E_BROWSER=$([ "$1" = web ] && echo 1 || true) \
 		E2E_BASE_URL="http://127.0.0.1:$SMOKE_PORT_subscription" E2E_API_KEY="$SMOKE_API_KEY" \
 		E2E_GITHUB_URL="http://127.0.0.1:$E2E_GITHUB_PORT" E2E_RATE_LIMIT=5 \
 		E2E_SUBSCRIPTION_DB="$SMOKE_DB_subscription" E2E_TRACKING_DB="$SMOKE_DB_tracking" \
 		npx playwright test)
 }
+
+cmd_e2e() { e2e_run api; }
+
+cmd_e2e_web() { e2e_run web; }
 
 case "${1:-}" in
 fmt) cmd_fmt ;;
@@ -614,13 +625,14 @@ cover) cmd_cover ;;
 cover-unit) cmd_cover_unit ;;
 mutation) cmd_mutation ;;
 e2e) cmd_e2e ;;
+e2e-web) cmd_e2e_web ;;
 images) cmd_images ;;
 publish) cmd_publish ;;
 commit-msg) cmd_commit_msg "${2:-}" ;;
 commits) cmd_commits "${2:-}" "${3:-}" ;;
 migrations) cmd_migrations ;;
 *)
-	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|publish|commit-msg|commits|migrations>" >&2
+	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|e2e-web|images|publish|commit-msg|commits|migrations>" >&2
 	exit 2
 	;;
 esac

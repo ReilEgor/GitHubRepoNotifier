@@ -11,7 +11,7 @@ BUF_VERSION           := v1.71.0
 
 CHECK := sh scripts/check.sh
 
-.PHONY: help setup setup-lint fmt fmt-check lint arch unit test-integration test build generate generate-check smoke e2e cover cover-unit mutation images migrations-check check run-subscription run-tracking run-notification clean
+.PHONY: help setup setup-lint fmt fmt-check lint arch unit test-integration test build generate generate-check smoke e2e e2e-web cover cover-unit mutation images migrations-check check run-subscription run-tracking run-notification clean
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | awk -F '\t' '{ printf "  %-18s %s\n", $$1, $$2 }'
@@ -64,6 +64,9 @@ smoke: ## Docker Compose smoke test: migrations, services, subscribe-confirm-lis
 
 e2e: ## Playwright tests against the whole system on Docker Compose (needs Docker and Node.js)
 	@$(CHECK) e2e
+
+e2e-web: ## Playwright tests of the web page in Chromium; not in CI (needs Docker and Node.js)
+	@$(CHECK) e2e-web
 
 cover: ## Statement coverage per package from unit + integration tests (needs Docker); COVER_MIN=80 fails below 80%
 	@$(CHECK) cover

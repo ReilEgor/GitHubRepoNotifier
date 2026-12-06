@@ -235,6 +235,7 @@ make check      # усі перевірки
 | `make unit` | модульні тести з детектором гонок, без Docker |
 | `make test-integration` | інтеграційні тести на PostgreSQL у Testcontainers (потрібен Docker) |
 | `make test` | усі рівні: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js) |
+| `make e2e-web` | тести веб-сторінки в Chromium (тег `@browser`); поза CI (потрібні Docker і Node.js) |
 | `make generate` | перегенерує protobuf, wire і JavaScript веб-сторінки з TypeScript (потрібен Node.js) |
 | `make generate-check` | падає, якщо згенерований код застарів |
 | `make build` | збирає сервіси в `bin/`, вшиваючи хеш коміту для `/version` |
