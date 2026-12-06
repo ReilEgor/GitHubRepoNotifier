@@ -1,0 +1,11 @@
+# Runs the deploy agent a minute after boot and then a minute after each pass ends, so passes never overlap.
+[Unit]
+Description=RepoNotifier staging deploy agent, every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,15 @@
+# One pass of the deploy agent; started by reponotifier-deploy.timer. Install: see README.md.
+[Unit]
+Description=RepoNotifier staging deploy pass
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=deploy
+Group=deploy
+WorkingDirectory=/srv/reponotifier
+ExecStart=/srv/reponotifier/agent.sh
+# A pass waits up to READY_TIMEOUT per service; three services plus pulls stay well inside this.
+TimeoutStartSec=30min
