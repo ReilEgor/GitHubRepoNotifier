@@ -1,0 +1,114 @@
+2026-12-06T17:34:45+00:00  deploying 08681a56bf7c8631c82c2259e42f789cf20ea313 to: tracking subscription notification
+2026-12-06T17:34:50+00:00   Container reponotifier-postgres-subscription-1 Running
+2026-12-06T17:34:50+00:00   Container reponotifier-postgres-tracker-1 Running
+2026-12-06T17:34:50+00:00   Container reponotifier-redis-1 Running
+2026-12-06T17:34:50+00:00   Container reponotifier-traefik-1 Running
+2026-12-06T17:34:50+00:00  tracking: green 08681a56bf7c8631c82c2259e42f789cf20ea313 next to blue a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:34:50+00:00   Container reponotifier-tracking-1 Running
+2026-12-06T17:34:50+00:00   Container reponotifier-tracking-2 Creating
+2026-12-06T17:34:51+00:00   Container reponotifier-tracking-2 Created
+2026-12-06T17:34:51+00:00   Container reponotifier-tracking-2 Starting
+2026-12-06T17:34:51+00:00   Container reponotifier-tracking-2 Started
+2026-12-06T17:34:58+00:00  tracking: green is healthy, stopping blue
+2026-12-06T17:34:58+00:00  tracking: on 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:34:58+00:00  subscription: green 08681a56bf7c8631c82c2259e42f789cf20ea313 next to blue a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:34:58+00:00   Container reponotifier-subscription-1 Running
+2026-12-06T17:34:58+00:00   Container reponotifier-subscription-2 Creating
+2026-12-06T17:34:58+00:00   Container reponotifier-subscription-2 Created
+2026-12-06T17:34:58+00:00   Container reponotifier-subscription-2 Starting
+2026-12-06T17:34:58+00:00   Container reponotifier-subscription-2 Started
+2026-12-06T17:35:06+00:00  subscription: green is healthy, stopping blue
+2026-12-06T17:35:06+00:00  subscription: on 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:35:06+00:00  notification: green 08681a56bf7c8631c82c2259e42f789cf20ea313 next to blue a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:35:06+00:00   Container reponotifier-notification-1 Running
+2026-12-06T17:35:06+00:00   Container reponotifier-notification-2 Creating
+2026-12-06T17:35:06+00:00   Container reponotifier-notification-2 Created
+2026-12-06T17:35:06+00:00   Container reponotifier-notification-2 Starting
+2026-12-06T17:35:06+00:00   Container reponotifier-notification-2 Started
+2026-12-06T17:35:13+00:00  notification: green is healthy, stopping blue
+2026-12-06T17:35:13+00:00  notification: on 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:35:13+00:00  tracking: background migrations
+2026-12-06T17:35:14+00:00   Container reponotifier-tracking-run-3a937fa8545d Creating
+2026-12-06T17:35:14+00:00   Container reponotifier-tracking-run-3a937fa8545d Created
+2026-12-06T17:35:14+00:00  {"time":"2026-12-06T17:35:14.173624681Z","level":"INFO","msg":"no migrations","service":"tracking","op":"migration.Up","table":"schema_migrations_background"}
+2026-12-06T17:35:14+00:00  subscription: background migrations
+2026-12-06T17:35:14+00:00   Container reponotifier-subscription-run-716dd2b7f0ad Creating
+2026-12-06T17:35:14+00:00   Container reponotifier-subscription-run-716dd2b7f0ad Created
+2026-12-06T17:35:14+00:00  {"time":"2026-12-06T17:35:14.62458528Z","level":"INFO","msg":"migrations applied","service":"subscription","op":"migration.Up","table":"schema_migrations_background","version":1}
+2026-12-06T17:35:14+00:00  deployed 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:35:49+00:00  deploying a2831b9524e84119aa5b8960ad8f067dd27ba37d to: tracking subscription notification
+2026-12-06T17:35:52+00:00   Container reponotifier-postgres-tracker-1 Running
+2026-12-06T17:35:52+00:00   Container reponotifier-redis-1 Running
+2026-12-06T17:35:52+00:00   Container reponotifier-traefik-1 Running
+2026-12-06T17:35:52+00:00   Container reponotifier-postgres-subscription-1 Running
+2026-12-06T17:35:52+00:00  tracking: green a2831b9524e84119aa5b8960ad8f067dd27ba37d next to blue 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:35:52+00:00   Container reponotifier-tracking-2 Running
+2026-12-06T17:35:52+00:00   Container reponotifier-tracking-3 Creating
+2026-12-06T17:35:52+00:00   Container reponotifier-tracking-3 Created
+2026-12-06T17:35:52+00:00   Container reponotifier-tracking-3 Starting
+2026-12-06T17:35:53+00:00   Container reponotifier-tracking-3 Started
+2026-12-06T17:36:00+00:00  tracking: green is healthy, stopping blue
+2026-12-06T17:36:00+00:00  tracking: on a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:00+00:00  subscription: green a2831b9524e84119aa5b8960ad8f067dd27ba37d next to blue 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:36:00+00:00   Container reponotifier-subscription-2 Running
+2026-12-06T17:36:00+00:00   Container reponotifier-subscription-3 Creating
+2026-12-06T17:36:00+00:00   Container reponotifier-subscription-3 Created
+2026-12-06T17:36:00+00:00   Container reponotifier-subscription-3 Starting
+2026-12-06T17:36:00+00:00   Container reponotifier-subscription-3 Started
+2026-12-06T17:36:07+00:00  subscription: green is healthy, stopping blue
+2026-12-06T17:36:08+00:00  subscription: on a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:08+00:00  notification: green a2831b9524e84119aa5b8960ad8f067dd27ba37d next to blue 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:36:08+00:00   Container reponotifier-notification-2 Running
+2026-12-06T17:36:08+00:00   Container reponotifier-notification-3 Creating
+2026-12-06T17:36:08+00:00   Container reponotifier-notification-3 Created
+2026-12-06T17:36:08+00:00   Container reponotifier-notification-3 Starting
+2026-12-06T17:36:08+00:00   Container reponotifier-notification-3 Started
+2026-12-06T17:36:15+00:00  notification: green is healthy, stopping blue
+2026-12-06T17:36:15+00:00  notification: on a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:15+00:00  tracking: background migrations
+2026-12-06T17:36:16+00:00   Container reponotifier-tracking-run-2879030c2b49 Creating
+2026-12-06T17:36:16+00:00   Container reponotifier-tracking-run-2879030c2b49 Created
+2026-12-06T17:36:16+00:00  {"time":"2026-12-06T17:36:16.187665177Z","level":"INFO","msg":"no migrations","service":"tracking","op":"migration.Up","table":"schema_migrations_background"}
+2026-12-06T17:36:16+00:00  subscription: background migrations
+2026-12-06T17:36:16+00:00   Container reponotifier-subscription-run-4b612120c88c Creating
+2026-12-06T17:36:16+00:00   Container reponotifier-subscription-run-4b612120c88c Created
+2026-12-06T17:36:16+00:00  {"time":"2026-12-06T17:36:16.653622658Z","level":"INFO","msg":"no migrations","service":"subscription","op":"migration.Up","table":"schema_migrations_background"}
+2026-12-06T17:36:16+00:00  deployed a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:26+00:00  deploying 08681a56bf7c8631c82c2259e42f789cf20ea313 to: tracking subscription notification
+2026-12-06T17:36:29+00:00   Container reponotifier-traefik-1 Running
+2026-12-06T17:36:29+00:00   Container reponotifier-postgres-subscription-1 Running
+2026-12-06T17:36:29+00:00   Container reponotifier-postgres-tracker-1 Running
+2026-12-06T17:36:29+00:00   Container reponotifier-redis-1 Running
+2026-12-06T17:36:29+00:00  tracking: green 08681a56bf7c8631c82c2259e42f789cf20ea313 next to blue a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:29+00:00   Container reponotifier-tracking-3 Running
+2026-12-06T17:36:29+00:00   Container reponotifier-tracking-4 Creating
+2026-12-06T17:36:29+00:00   Container reponotifier-tracking-4 Created
+2026-12-06T17:36:29+00:00   Container reponotifier-tracking-4 Starting
+2026-12-06T17:36:30+00:00   Container reponotifier-tracking-4 Started
+2026-12-06T17:36:37+00:00  tracking: green is healthy, stopping blue
+2026-12-06T17:36:37+00:00  tracking: on 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:36:37+00:00  subscription: green 08681a56bf7c8631c82c2259e42f789cf20ea313 next to blue a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:37+00:00   Container reponotifier-subscription-3 Running
+2026-12-06T17:36:37+00:00   Container reponotifier-subscription-4 Creating
+2026-12-06T17:36:37+00:00   Container reponotifier-subscription-4 Created
+2026-12-06T17:36:37+00:00   Container reponotifier-subscription-4 Starting
+2026-12-06T17:36:37+00:00   Container reponotifier-subscription-4 Started
+2026-12-06T17:36:44+00:00  subscription: green is healthy, stopping blue
+2026-12-06T17:36:45+00:00  subscription: on 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:36:45+00:00  notification: green 08681a56bf7c8631c82c2259e42f789cf20ea313 next to blue a2831b9524e84119aa5b8960ad8f067dd27ba37d
+2026-12-06T17:36:45+00:00   Container reponotifier-notification-3 Running
+2026-12-06T17:36:45+00:00   Container reponotifier-notification-4 Creating
+2026-12-06T17:36:45+00:00   Container reponotifier-notification-4 Created
+2026-12-06T17:36:45+00:00   Container reponotifier-notification-4 Starting
+2026-12-06T17:36:45+00:00   Container reponotifier-notification-4 Started
+2026-12-06T17:36:52+00:00  notification: green is healthy, stopping blue
+2026-12-06T17:36:52+00:00  notification: on 08681a56bf7c8631c82c2259e42f789cf20ea313
+2026-12-06T17:36:52+00:00  tracking: background migrations
+2026-12-06T17:36:52+00:00   Container reponotifier-tracking-run-db7cbbd325e0 Creating
+2026-12-06T17:36:52+00:00   Container reponotifier-tracking-run-db7cbbd325e0 Created
+2026-12-06T17:36:53+00:00  {"time":"2026-12-06T17:36:53.081313396Z","level":"INFO","msg":"no migrations","service":"tracking","op":"migration.Up","table":"schema_migrations_background"}
+2026-12-06T17:36:53+00:00  subscription: background migrations
+2026-12-06T17:36:53+00:00   Container reponotifier-subscription-run-ec88d9c20a99 Creating
+2026-12-06T17:36:53+00:00   Container reponotifier-subscription-run-ec88d9c20a99 Created
+2026-12-06T17:36:53+00:00  {"time":"2026-12-06T17:36:53.569538317Z","level":"INFO","msg":"migrations applied","service":"subscription","op":"migration.Up","table":"schema_migrations_background","version":1}
+2026-12-06T17:36:53+00:00  deployed 08681a56bf7c8631c82c2259e42f789cf20ea313
