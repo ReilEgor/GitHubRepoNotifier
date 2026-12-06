@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/pprof"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/gin-gonic/gin"
@@ -28,10 +29,12 @@ import (
 // App is the assembled service.
 type App struct {
 	Handler http.Handler
+	// Vars are what the profiler reports on /debug/vars.
+	Vars pprof.Vars
 }
 
-func newApp(router *gin.Engine) *App {
-	return &App{Handler: router}
+func newApp(router *gin.Engine, pool *pgxpool.Pool) *App {
+	return &App{Handler: router, Vars: pprof.Vars{"postgres_pool": sharedPostgres.PoolStats(pool)}}
 }
 
 func provideTrackingConn(cfg Config) (*grpc.ClientConn, func(), error) {

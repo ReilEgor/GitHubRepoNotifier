@@ -14,6 +14,7 @@ import (
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/ctxlog"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/command"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/httpserver"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/pprof"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/caarlos0/env/v11"
@@ -61,7 +62,8 @@ func migrate(ctx context.Context, seq migration.Sequence) error {
 	return nil
 }
 
-// serve runs the gRPC server and the HTTP service endpoints until ctx is canceled or one of them fails.
+// serve runs the gRPC server, the HTTP service endpoints and the profiler, if enabled, until ctx is canceled or one of
+// them fails.
 func serve(ctx context.Context) error {
 	cfg, err := env.ParseAs[Config]()
 	if err != nil {
@@ -73,22 +75,17 @@ func serve(ctx context.Context) error {
 	}
 	defer cleanup()
 
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
-	errCh := make(chan error, 2)
-	go func() { errCh <- trackinggrpc.Run(ctx, ":"+cfg.GRPCPort, app.GRPC) }()
-	go func() { errCh <- httpserver.Run(ctx, ":"+cfg.HealthPort, app.Probe) }()
-
 	slog.InfoContext(ctx, "tracking starting",
 		slog.String("grpc_port", cfg.GRPCPort),
 		slog.String("health_port", cfg.HealthPort),
 		slog.String("version", buildinfo.Commit),
 	)
 
-	err = <-errCh
-	cancel()
-	<-errCh
+	err = command.Parallel(ctx,
+		func(ctx context.Context) error { return trackinggrpc.Run(ctx, ":"+cfg.GRPCPort, app.GRPC) },
+		func(ctx context.Context) error { return httpserver.Run(ctx, ":"+cfg.HealthPort, app.Probe) },
+		func(ctx context.Context) error { return pprof.Run(ctx, cfg.PprofAddr, app.Vars) },
+	)
 	if err != nil {
 		return fmt.Errorf("serve: %w", err)
 	}

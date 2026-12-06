@@ -23,4 +23,7 @@ type Config struct {
 	GitHubAPIURL      string        `env:"GITHUB_API_URL"      envDefault:"https://api.github.com"`
 	GitHubToken       string        `env:"GITHUB_TOKEN"`
 	GitHubHTTPTimeout time.Duration `env:"GITHUB_HTTP_TIMEOUT" envDefault:"3s"`
+
+	// PprofAddr is the address of the profiler server (ADR-0018); empty (the default) means no profiler.
+	PprofAddr string `env:"PPROF_ADDR"`
 }

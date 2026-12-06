@@ -274,6 +274,7 @@ curl http://localhost:8080/version    # {"version":"<хеш коміту>"}
 | `GITHUB_HTTP_TIMEOUT` | tracking | `3s`; час на одну спробу запиту до GitHub (спроб до трьох) |
 | `RATE_LIMIT` | subscription | `10-S`; ліміт запитів з однієї адреси (`S`, `M` або `H`) |
 | `TRUSTED_PROXIES` | subscription | порожньо; IP або CIDR зворотних проксі через кому, яким вірять `X-Forwarded-For`. Без них адреса клієнта — це TCP-з'єднання, і заголовком ліміт не обійти |
+| `PPROF_ADDR` | subscription, tracking | порожньо; адреса окремого сервера профайлера, наприклад `127.0.0.1:6060` ([ADR-0018](docs/adr/0018-profiler-on-a-separate-internal-port.md)). Порожньо — сервер не стартує; на стейджі не задається |
 
 Змінні, що з'являться разом із відповідним кодом:
 

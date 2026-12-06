@@ -20,4 +20,6 @@ type Config struct {
 	// TrustedProxies lists the IPs or CIDRs of reverse proxies whose X-Forwarded-For is believed.
 	// Empty (the default) means none: the client address is the TCP peer.
 	TrustedProxies []string `env:"TRUSTED_PROXIES" envSeparator:","`
+	// PprofAddr is the address of the profiler server (ADR-0018); empty (the default) means no profiler.
+	PprofAddr string `env:"PPROF_ADDR"`
 }

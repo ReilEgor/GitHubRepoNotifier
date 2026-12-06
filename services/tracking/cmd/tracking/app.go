@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/pprof"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,10 +27,12 @@ import (
 type App struct {
 	GRPC  *grpc.Server
 	Probe http.Handler
+	// Vars are what the profiler reports on /debug/vars.
+	Vars pprof.Vars
 }
 
-func newApp(g *grpc.Server, probeHandler http.Handler) *App {
-	return &App{GRPC: g, Probe: probeHandler}
+func newApp(g *grpc.Server, probeHandler http.Handler, pool *pgxpool.Pool) *App {
+	return &App{GRPC: g, Probe: probeHandler, Vars: pprof.Vars{"postgres_pool": sharedPostgres.PoolStats(pool)}}
 }
 
 // provideProbe returns the service endpoints. The service is ready when the database has its blocking migrations and
