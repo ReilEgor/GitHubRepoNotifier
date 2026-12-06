@@ -1,0 +1,162 @@
+# The staging system on one Hetzner server (ADR-0010). It lives in /srv/reponotifier next to .env and agent.sh;
+# the deploy agent runs every `docker compose` command, nothing in CI does (ADR-0011).
+#
+# Only Traefik publishes ports. subscription is reachable from the internet through it; tracking only through its
+# internal gRPC entry point; PostgreSQL and Redis only inside the network. Traefik routes to a container only while
+# Docker reports it healthy, which is how a new copy gets traffic only after /readyz answers 200 (ADR-0012).
+#
+# The image tags come from the agent (TAG_<service> in .deploy.env), so a deploy changes no file kept in git.
+name: reponotifier
+
+x-service: &service
+  restart: unless-stopped
+  networks: [ app ]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  traefik:
+    <<: *service
+    # v3.6 or newer: older Traefik asks Docker Engine 29 for an API version it no longer serves.
+    image: traefik:v3.6
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --providers.docker.network=reponotifier_app
+      - --entrypoints.web.address=:80
+      - --entrypoints.web.http.redirections.entrypoint.to=websecure
+      - --entrypoints.web.http.redirections.entrypoint.scheme=https
+      - --entrypoints.websecure.address=:443
+      # gRPC of tracking for subscription; the port is not published, so it is reachable only inside the network.
+      - --entrypoints.grpc.address=:9090
+      - --certificatesresolvers.le.acme.email=${ACME_EMAIL:?set ACME_EMAIL in .env}
+      - --certificatesresolvers.le.acme.storage=/letsencrypt/acme.json
+      - --certificatesresolvers.le.acme.httpchallenge.entrypoint=web
+      # A stopped copy's address stops answering at all; without a short dial timeout a request sent to it in the
+      # moment before Traefik drops it hangs for 30 s. With it the retry middleware moves the request to the other copy.
+      - --serverstransport.forwardingtimeouts.dialtimeout=1s
+      - --ping=true
+      - --log.level=INFO
+      - --accesslog=true
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    healthcheck:
+      test: [ "CMD", "traefik", "healthcheck", "--ping" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  subscription:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}-subscription:${TAG_subscription:?run the agent, it sets the tag}
+    environment:
+      APP_HTTP_PORT: "8080"
+      APP_API_KEY: ${APP_API_KEY:?}
+      DB_URL: postgres://subscription:${POSTGRES_SUBSCRIPTION_PASSWORD:?}@postgres-subscription:5432/subscription_db?sslmode=disable
+      # Through Traefik, not the container name: Docker DNS also returns copies that are not ready yet.
+      TRACKING_GRPC_ADDR: traefik:9090
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      RATE_LIMIT: ${RATE_LIMIT:-10-S}
+      # Traefik is the only proxy in front; its X-Forwarded-For carries the client address for the rate limit.
+      TRUSTED_PROXIES: 172.30.0.0/24
+    depends_on:
+      postgres-subscription: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.subscription.rule=Host(`${STAGE_HOST:?}`)
+      - traefik.http.routers.subscription.entrypoints=websecure
+      - traefik.http.routers.subscription.tls.certresolver=le
+      - traefik.http.routers.subscription.middlewares=retry@docker
+      # A request that reaches a copy as it stops (connection refused) goes to the other copy instead of failing.
+      - traefik.http.middlewares.retry.retry.attempts=3
+      - traefik.http.services.subscription.loadbalancer.server.port=8080
+
+  tracking:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}-tracking:${TAG_tracking:?run the agent, it sets the tag}
+    environment:
+      APP_GRPC_PORT: "9090"
+      WORKER_HEALTH_PORT: "8081"
+      APP_API_KEY: ${APP_API_KEY:?}
+      DB_URL: postgres://tracker:${POSTGRES_TRACKER_PASSWORD:?}@postgres-tracker:5432/tracker_db?sslmode=disable
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    depends_on:
+      postgres-tracker: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.tracking.rule=PathPrefix(`/`)
+      - traefik.http.routers.tracking.entrypoints=grpc
+      - traefik.http.routers.tracking.service=tracking
+      - traefik.http.routers.tracking.middlewares=retry-grpc@docker
+      - traefik.http.middlewares.retry-grpc.retry.attempts=3
+      - traefik.http.services.tracking.loadbalancer.server.port=9090
+      - traefik.http.services.tracking.loadbalancer.server.scheme=h2c
+
+  notification:
+    <<: *service
+    image: ${IMAGE_PREFIX:?}-notification:${TAG_notification:?run the agent, it sets the tag}
+    environment:
+      SENDER_HEALTH_PORT: "8082"
+
+  postgres-subscription:
+    <<: *service
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: subscription
+      POSTGRES_PASSWORD: ${POSTGRES_SUBSCRIPTION_PASSWORD:?}
+      POSTGRES_DB: subscription_db
+    volumes:
+      - postgres-subscription:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U subscription -d subscription_db" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  postgres-tracker:
+    <<: *service
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: tracker
+      POSTGRES_PASSWORD: ${POSTGRES_TRACKER_PASSWORD:?}
+      POSTGRES_DB: tracker_db
+    volumes:
+      - postgres-tracker:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U tracker -d tracker_db" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    <<: *service
+    image: redis:7-alpine
+    command: [ "redis-server", "--requirepass", "${REDIS_PASSWORD:?}" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping" ]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?}
+
+networks:
+  app:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  letsencrypt:
+  postgres-subscription:
+  postgres-tracker:
