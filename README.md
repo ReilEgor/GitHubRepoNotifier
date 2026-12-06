@@ -235,8 +235,7 @@ make check      # усі перевірки
 | `make unit` | модульні тести з детектором гонок, без Docker |
 | `make test-integration` | інтеграційні тести на PostgreSQL у Testcontainers (потрібен Docker) |
 | `make test` | усі рівні: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js) |
-| `make e2e-web` | тести веб-сторінки в Chromium (тег `@browser`); поза CI (потрібні Docker і Node.js) |
-| `make generate` | перегенерує protobuf, wire і JavaScript веб-сторінки з TypeScript (потрібен Node.js) |
+| `make generate` | перегенерує protobuf і wire |
 | `make generate-check` | падає, якщо згенерований код застарів |
 | `make build` | збирає сервіси в `bin/`, вшиваючи хеш коміту для `/version` |
 | `make migrations-check` | перевіряє правила міграцій: у блокуючих немає індексів і змін даних, фонові індекси — `CONCURRENTLY` |
@@ -244,8 +243,6 @@ make check      # усі перевірки
 | `make smoke` | Docker Compose: міграції, сервіси, шлях підписка → підтвердження → список → відписка (потрібен Docker, у CI) |
 | `make check` | формат, лінтер, межі шарів, правила міграцій, `unit`, `build` — те, що запускають hooks; Docker не потрібен |
 | `make run-subscription`, `run-tracking`, `run-notification` | запускає один сервіс |
-
-Веб-сторінка — `http://localhost:8080/` запущеного `subscription` ([web.md](docs/spec/web.md)).
 
 Інфраструктура для розробки: `docker compose up -d --wait` піднімає PostgreSQL ×2 і Redis на портах `15432`, `15433`, `16379`; `docker compose --profile migrate run --rm migrate-subscription` і `… migrate-tracker` застосовують міграції. Приклад змінних — `.env.example`. Рішення — [ADR-0008](docs/adr/0008-environment-and-integration-tests.md).
 

@@ -1,4 +1,6 @@
 *.env
+# The settings of the load environment, with the GitHub token (load/.env.example is the template).
+/load/.env
 .idea/
 
 /bin/
