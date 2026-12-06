@@ -328,3 +328,4 @@ curl http://localhost:8080/version    # {"version":"<хеш коміту>"}
 - [x] pull request і `DEFENSE` — [DEFENSE-lab-1.md](DEFENSE-lab-1.md)
 
 Завдання 2 — «Сценарії на статичних даних, потім на БД»: [DEFENSE-lab-2.md](DEFENSE-lab-2.md).
+
