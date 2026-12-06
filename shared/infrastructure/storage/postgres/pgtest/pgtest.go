@@ -1,7 +1,8 @@
 //go:build integration
 
 // Package pgtest starts a PostgreSQL container for integration tests, gives every test its own migrated database
-// and applies the migrations with golang-migrate, the same files the migrate container applies.
+// and applies the migrations with golang-migrate: the same files the service binary embeds, the blocking ones and
+// then the background ones (ADR-0014).
 package pgtest
 
 import (
@@ -26,6 +27,9 @@ import (
 
 	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
+
+// backgroundTable is the version table of the background migrations, the same as the service binary uses.
+const backgroundTable = "schema_migrations_background"
 
 const (
 	image       = "postgres:16-alpine"
@@ -121,36 +125,49 @@ func (s *Server) drop(t testing.TB, name string) {
 
 // NewMigrate returns a migrator for the database at dsn, reading the *.sql files of dir.
 func NewMigrate(dsn, dir string) (*migrate.Migrate, error) {
+	return newMigrate(dsn, dir, "")
+}
+
+// newMigrate returns a migrator that records versions in table; empty means the default, schema_migrations.
+func newMigrate(dsn, dir, table string) (*migrate.Migrate, error) {
 	src, err := iofs.New(os.DirFS(dir), ".")
 	if err != nil {
 		return nil, fmt.Errorf("open migrations %s: %w", dir, err)
 	}
-	m, err := migrate.NewWithSourceInstance("iofs", src, strings.Replace(dsn, "postgres://", "pgx5://", 1))
+	dbURL := strings.Replace(dsn, "postgres://", "pgx5://", 1)
+	if table != "" {
+		sep := "?"
+		if strings.Contains(dbURL, "?") {
+			sep = "&"
+		}
+		dbURL += sep + "x-migrations-table=" + table
+	}
+	m, err := migrate.NewWithSourceInstance("iofs", src, dbURL)
 	if err != nil {
 		return nil, fmt.Errorf("create migrator: %w", err)
 	}
 	return m, nil
 }
 
-// NewPool creates a database, applies the migrations of dir, applies the seed when seedFile is not empty,
-// and returns a pool on it. A non-nil tracer sees every query.
+// NewPool creates a database, applies the migrations of dir and then those of dir/background, applies the seed when
+// seedFile is not empty, and returns a pool on it. A non-nil tracer sees every query.
 func (s *Server) NewPool(t testing.TB, dir, seedFile string, tracer pgx.QueryTracer) *pgxpool.Pool {
 	t.Helper()
 
 	dsn := s.CreateDatabase(t)
-	m, err := NewMigrate(dsn, dir)
+	migrateUp(t, dsn, dir, "")
+	// The background directory may hold no migration yet; golang-migrate fails on a source without files.
+	background := filepath.Join(dir, "background")
+	files, err := filepath.Glob(filepath.Join(background, "*.up.sql"))
 	if err != nil {
-		t.Fatalf("%v", err)
+		t.Fatalf("list background migrations: %v", err)
 	}
-	if err = m.Up(); err != nil {
-		t.Fatalf("migrate up: %v", err)
-	}
-	srcErr, dbErr := m.Close()
-	if srcErr != nil || dbErr != nil {
-		t.Fatalf("close migrator: %v, %v", srcErr, dbErr)
+	if len(files) > 0 {
+		migrateUp(t, dsn, background, backgroundTable)
 	}
 
 	ctx := context.Background()
+
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
 		t.Fatalf("parse dsn: %v", err)
@@ -172,6 +189,23 @@ func (s *Server) NewPool(t testing.TB, dir, seedFile string, tracer pgx.QueryTra
 		}
 	}
 	return pool
+}
+
+// migrateUp applies the migrations of dir to the database at dsn, recording the versions in table.
+func migrateUp(t testing.TB, dsn, dir, table string) {
+	t.Helper()
+
+	m, err := newMigrate(dsn, dir, table)
+	if err != nil {
+		t.Fatalf("%v", err)
+	}
+	if err = m.Up(); err != nil {
+		t.Fatalf("migrate up %s: %v", dir, err)
+	}
+	srcErr, dbErr := m.Close()
+	if srcErr != nil || dbErr != nil {
+		t.Fatalf("close migrator: %v, %v", srcErr, dbErr)
+	}
 }
 
 // DSN returns the connection string of a fresh, empty database, for tests that run migrations themselves.

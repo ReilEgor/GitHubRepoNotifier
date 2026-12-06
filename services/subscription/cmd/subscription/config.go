@@ -1,5 +1,12 @@
 package main
 
+const defaultHTTPPort = "8080"
+
+// DBConfig is the part of the settings the migrate subcommand needs.
+type DBConfig struct {
+	DBURL string `env:"DB_URL,required"`
+}
+
 // Config holds the settings of the subscription service, read from environment variables.
 type Config struct {
 	HTTPPort         string `env:"APP_HTTP_PORT"        envDefault:"8080"`

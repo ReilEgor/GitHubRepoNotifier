@@ -35,6 +35,7 @@ func initApp(ctx context.Context, cfg Config) (*App, func(), error) {
 		wire.Bind(new(domainusecase.RepositoryUseCase), new(*usecase.RepositoryUseCase)),
 		trackinggrpc.NewServer,
 		provideGRPCServer,
+		provideProbe,
 		newApp,
 	)
 	return nil, nil, nil

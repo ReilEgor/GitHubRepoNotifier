@@ -9,6 +9,7 @@ import (
 
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
@@ -18,6 +19,7 @@ import (
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/domain/service"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/clients/github"
 	trackinggrpc "github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/transport/grpc"
+	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/migrations"
 )
 
 // App is the assembled service.
@@ -26,8 +28,27 @@ type App struct {
 	Probe http.Handler
 }
 
-func newApp(g *grpc.Server) *App {
-	return &App{GRPC: g, Probe: probe.NewHandler(buildinfo.Commit)}
+func newApp(g *grpc.Server, probeHandler http.Handler) *App {
+	return &App{GRPC: g, Probe: probeHandler}
+}
+
+// provideProbe returns the service endpoints. The service is ready when the database has its blocking migrations and
+// both PostgreSQL and the Redis cache answer.
+func provideProbe(pool *pgxpool.Pool, cache redis.Cmdable) (http.Handler, error) {
+	latest, err := migration.Latest(migrations.Blocking)
+	if err != nil {
+		return nil, fmt.Errorf("read built-in migrations: %w", err)
+	}
+	return probe.NewHandler(buildinfo.Commit,
+		probe.Check{Name: "migrations", Run: migration.BlockingApplied(pool, latest)},
+		probe.Check{Name: "postgres", Run: pool.Ping},
+		probe.Check{Name: "redis", Run: func(ctx context.Context) error {
+			if err := cache.Ping(ctx).Err(); err != nil {
+				return fmt.Errorf("ping redis: %w", err)
+			}
+			return nil
+		}},
+	), nil
 }
 
 func provideGRPCServer(cfg Config, srv *trackinggrpc.Server) *grpc.Server {

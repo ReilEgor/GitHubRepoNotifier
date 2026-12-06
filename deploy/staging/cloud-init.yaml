@@ -1,0 +1,54 @@
+#cloud-config
+# First-boot setup of the staging server (Hetzner Cloud, Ubuntu 26.04, x86).
+# Paste into "Cloud config" when creating the server. Hetzner puts the selected
+# SSH key into root's authorized_keys; this file moves it to the deploy user and
+# closes root and password logins.
+
+package_update: true
+package_upgrade: true
+
+apt:
+  sources:
+    docker.list:
+      source: deb [arch=amd64 signed-by=$KEY_FILE] https://download.docker.com/linux/ubuntu $RELEASE stable
+      keyid: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+
+packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+  - unattended-upgrades
+
+users:
+  - name: deploy
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+
+write_files:
+  - path: /etc/ssh/sshd_config.d/10-hardening.conf
+    permissions: "0644"
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowUsers deploy
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    permissions: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+runcmd:
+  # The key Hetzner gave root becomes the deploy user's key; root keeps none.
+  - install -d -m 0700 -o deploy -g deploy /home/deploy/.ssh
+  - install -m 0600 -o deploy -g deploy /root/.ssh/authorized_keys /home/deploy/.ssh/authorized_keys
+  - rm -f /root/.ssh/authorized_keys
+  - install -d -m 0750 -o deploy -g deploy /srv/reponotifier
+  # The docker group appears only when the package is installed, after users are created.
+  - usermod -aG docker deploy
+  - systemctl enable --now docker
+  - systemctl restart ssh

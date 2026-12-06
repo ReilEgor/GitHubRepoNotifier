@@ -44,13 +44,22 @@ func initApp(ctx context.Context, cfg Config) (*App, func(), error) {
 	trackingClient := provideTrackingClient(clientConn, cfg)
 	subscriptionUseCase := usecase.NewSubscriptionUseCase(transactor, repositories, trackingClient)
 	handler := http.NewHandler(subscriptionUseCase)
-	limiter, cleanup3, err := provideLimiter(cfg)
+	client, cleanup3 := provideRedis(cfg)
+	limiter, err := provideLimiter(cfg, client)
 	if err != nil {
+		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	engine, err := provideRouter(handler, limiter, cfg)
+	httpHandler, err := provideProbe(pool, client)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	engine, err := provideRouter(handler, limiter, cfg, httpHandler)
 	if err != nil {
 		cleanup3()
 		cleanup2()

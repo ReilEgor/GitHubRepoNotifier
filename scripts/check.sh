@@ -2,7 +2,7 @@
 # Single entry point for every project check.
 # The Makefile, the git hooks and CI all call this script, so they run exactly the same commands.
 #
-# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e>
+# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|publish|commit-msg|commits|migrations>
 #
 #   unit        fast tests, no Docker
 #   integration tests on a real PostgreSQL started by Testcontainers (needs Docker)
@@ -12,6 +12,11 @@
 #   cover-unit  the same from unit tests only
 #   mutation    mutation testing with gremlins on the critical packages; reports go to reports/mutation
 #   e2e         Playwright tests against the whole system started like the smoke test (needs Docker, Node.js)
+#   images      the Docker image of every service, built and not pushed (needs Docker)
+#   publish     the images pushed to $IMAGE_PREFIX with the tags :<commit> and :main (CI on main only)
+#   commit-msg  FILE: the message of one commit is in the format of standards/git-workflow.md (the commit-msg hook)
+#   commits     BASE HEAD: every commit of the range and $PR_TITLE are in that format (CI)
+#   migrations  the migration files follow the blocking/background rules of docs/spec/delivery.md
 #
 # Variables: COVER_MODULES (modules to measure), COVER_MIN (fail below this percent of a module in COVER_GATED),
 #            MUTATION_TARGETS ("module:package ..."), MUTATION_WORKERS, MUTATION_MIN_EFFICACY, MUTATION_FLAGS.
@@ -417,6 +422,140 @@ cmd_mutation() {
 	fi
 }
 
+# Commit message format from standards/git-workflow.md: <type>[(<scope>)]: <description>, the description up to 72
+# characters. Only the form is checked; lower case, imperative mood and the meaning are left to the reviewer.
+COMMIT_TYPES="feat|fix|refactor|test|docs|chore|ci"
+COMMIT_SCOPES="subscription|tracking|notification|shared|deployments"
+COMMIT_DESCRIPTION_MAX=72
+
+# check_subject SUBJECT WHERE: fails when SUBJECT is not in the commit format; WHERE names it in the error.
+check_subject() {
+	subject=$1 where=$2
+	description=${subject#*: }
+	if ! printf '%s\n' "$subject" | grep -Eq "^($COMMIT_TYPES)(\(($COMMIT_SCOPES)\))?: [^ ]" ||
+		[ "${#description}" -gt "$COMMIT_DESCRIPTION_MAX" ]; then
+		echo "error: $where: \"$subject\"" >&2
+		echo "  expected <type>(<scope>): <description>; type: $COMMIT_TYPES; optional scope: $COMMIT_SCOPES;" >&2
+		echo "  description up to $COMMIT_DESCRIPTION_MAX characters (standards/git-workflow.md)" >&2
+		return 1
+	fi
+}
+
+# commit-msg FILE: the commit-msg hook. The subject is the first line that is neither empty nor a git comment.
+# A merge commit made by git keeps its generated subject and is not checked.
+cmd_commit_msg() {
+	[ -n "${1:-}" ] || {
+		echo "usage: sh scripts/check.sh commit-msg <message-file>" >&2
+		exit 2
+	}
+	subject=$(grep -v '^#' "$1" | grep -m 1 -v '^[[:space:]]*$' || true)
+	case "$subject" in Merge\ *) return ;; esac
+	check_subject "$subject" "commit message" || exit 1
+}
+
+# commits BASE HEAD: every commit of BASE..HEAD except merges, and the pull request title when PR_TITLE is set.
+# CI passes the range of the pull request or of the push.
+cmd_commits() {
+	[ -n "${2:-}" ] || {
+		echo "usage: sh scripts/check.sh commits <base> <head>" >&2
+		exit 2
+	}
+	failed=0
+	step "commit messages $1..$2"
+	for sha in $(git rev-list --no-merges "$1..$2"); do
+		check_subject "$(git log -1 --format=%s "$sha")" "commit $(git rev-parse --short "$sha")" || failed=1
+	done
+	if [ -n "${PR_TITLE:-}" ]; then
+		step "pull request title"
+		check_subject "$PR_TITLE" "pull request title" || failed=1
+	fi
+	[ "$failed" -eq 0 ] || exit 1
+	echo "commit messages are in the format"
+}
+
+# migration_error FILE MESSAGE
+migration_error() {
+	echo "error: $1: $2" >&2
+	migrations_failed=1
+}
+
+# sql_of FILE: the SQL of FILE without -- comments, so a comment does not trip the checks.
+sql_of() { sed 's/--.*//' "$1"; }
+
+# migrations: the rules of docs/spec/delivery.md (ADR-0014) that a pattern can check.
+#   migrations/              structural changes only: from 000002 no index and no data change, whose time grows with
+#                            the table; 000001 runs on an empty database and is the exception
+#   migrations/background/   every index is built and dropped CONCURRENTLY, one statement per such file, since
+#                            CONCURRENTLY cannot run in a transaction
+#   both                     every up has its down
+cmd_migrations() {
+	migrations_failed=0
+	for s in subscription tracking; do
+		dir=services/$s/migrations
+		step "migration rules $s"
+		for f in "$dir"/*.up.sql "$dir"/background/*.up.sql; do
+			[ -e "$f" ] || continue
+			down=${f%.up.sql}.down.sql
+			[ -e "$down" ] || migration_error "$f" "has no ${down##*/}"
+		done
+		for f in "$dir"/*.up.sql; do
+			case "${f##*/}" in 000001_*) continue ;; esac
+			if sql_of "$f" | grep -Eiq 'CREATE[[:space:]]+(UNIQUE[[:space:]]+)?INDEX'; then
+				migration_error "$f" "an index is built in migrations/background/ with CREATE INDEX CONCURRENTLY"
+			fi
+			if sql_of "$f" | grep -Eiq '^[[:space:]]*(UPDATE|DELETE|INSERT)[[:space:]]'; then
+				migration_error "$f" "a data change goes to migrations/background/, in batches"
+			fi
+		done
+		for f in "$dir"/background/*.sql; do
+			[ -e "$f" ] || continue
+			if sql_of "$f" | grep -Eio '(CREATE[[:space:]]+(UNIQUE[[:space:]]+)?|DROP[[:space:]]+)INDEX([[:space:]]+CONCURRENTLY)?' |
+				grep -viq CONCURRENTLY; then
+				migration_error "$f" "an index is created and dropped CONCURRENTLY, so writes to the table go on"
+			fi
+			if sql_of "$f" | grep -iq CONCURRENTLY && [ "$(sql_of "$f" | tr -cd ';' | wc -c)" -gt 1 ]; then
+				migration_error "$f" "a CONCURRENTLY statement is alone in its file: it cannot run in a transaction"
+			fi
+		done
+	done
+	[ "$migrations_failed" -eq 0 ] || exit 1
+	echo "migrations follow the rules"
+}
+
+# Images are tagged $IMAGE_PREFIX-<service>:<commit>; CI sets the prefix to the registry path before publishing.
+IMAGE_PREFIX=${IMAGE_PREFIX:-reponotifier}
+
+# images: builds the Docker image of every service from the one Dockerfile; nothing is pushed.
+cmd_images() {
+	need docker
+	version=$(commit)
+	for s in $SERVICES; do
+		step "image $s ($version)"
+		docker build --build-arg SERVICE="$s" --build-arg COMMIT="$version" \
+			-t "$IMAGE_PREFIX-$s:$version" .
+	done
+}
+
+# publish: builds the images and pushes each with two tags: :<commit>, immutable, which /version reports and a rollback
+# pins, and :main, which moves to the newest commit and which the staging agent watches (ADR-0011). Only CI runs it, on
+# main, after every required check passed; IMAGE_PREFIX is the registry path and docker is already logged in.
+cmd_publish() {
+	case "$IMAGE_PREFIX" in */*) ;; *)
+		echo "error: IMAGE_PREFIX must be a registry path such as ghcr.io/<owner>/reponotifier" >&2
+		exit 1
+		;;
+	esac
+	cmd_images
+	version=$(commit)
+	for s in $SERVICES; do
+		image=$IMAGE_PREFIX-$s
+		step "push $image:$version and :main"
+		docker push "$image:$version"
+		docker tag "$image:$version" "$image:main"
+		docker push "$image:main"
+	done
+}
+
 E2E_GITHUB_PORT=18099
 
 cmd_e2e() {
@@ -470,8 +609,13 @@ cover) cmd_cover ;;
 cover-unit) cmd_cover_unit ;;
 mutation) cmd_mutation ;;
 e2e) cmd_e2e ;;
+images) cmd_images ;;
+publish) cmd_publish ;;
+commit-msg) cmd_commit_msg "${2:-}" ;;
+commits) cmd_commits "${2:-}" "${3:-}" ;;
+migrations) cmd_migrations ;;
 *)
-	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e>" >&2
+	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|publish|commit-msg|commits|migrations>" >&2
 	exit 2
 	;;
 esac

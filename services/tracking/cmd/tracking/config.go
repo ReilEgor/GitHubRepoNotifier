@@ -2,6 +2,13 @@ package main
 
 import "time"
 
+const defaultHealthPort = "8081"
+
+// DBConfig is the part of the settings the migrate subcommand needs.
+type DBConfig struct {
+	DBURL string `env:"DB_URL,required"`
+}
+
 // Config holds the settings of the tracking service, read from environment variables.
 type Config struct {
 	HealthPort string `env:"WORKER_HEALTH_PORT"   envDefault:"8081"`
