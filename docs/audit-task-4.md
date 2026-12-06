@@ -73,11 +73,11 @@ Ruleset репозиторію, стан за GitHub API `rules/branches/main` �
 
 | № | Скріншот |
 |---|---|
-| C0 | **[заповнити: `c0.png` — усе зелене, мердж дозволено]** |
+| C0 | ![C0: усі перевірки зелені, «Ready to merge»](audit-task-4/c0.png) |
 | C4 | ![C4: Build і ще 7 job-ів червоні, мердж заблоковано](audit-task-4/c4.png) |
 | C5 | ![C5: Unit Tests, Integration Tests, Test Coverage червоні, мердж заблоковано](audit-task-4/c5.png) |
 | C7 | ![C7: Commit Messages червоний, мердж заблоковано](audit-task-4/c7.png) |
-| C8 | **[заповнити: `c8.png` — C0 із заголовком `update docs`]** |
+| C8 | ![C8: заголовок `update docs`, Commit Messages червоний, мердж заблоковано](audit-task-4/c8.png) |
 | C9 | ![C9: Generated Code Is Up To Date червоний, мердж заблоковано](audit-task-4/c9.png) |
 
 Не показано окремо: покриття нижче 80%. Job Test Coverage падає в C4 і C5, але через тести, що не компілюються чи падають, а не через поріг. Поріг перевірено в Завданні 3 ([audit-task-3.md](audit-task-3.md)).
@@ -86,10 +86,19 @@ Ruleset репозиторію, стан за GitHub API `rules/branches/main` �
 
 | № | Спроба | Хто | Результат |
 |---|---|---|---|
-| B1 | `git push origin main` напряму | автор | **[заповнити]** очікується `remote: error: GH013: Repository rule violations found for refs/heads/main` |
+| B1 | порожній коміт `test: try a direct push to main` і `git push origin main` від власника репозиторію | автор | відхилено, лог нижче |
 | B2 | коміт із `--no-verify` (C3) | AI | hook обійдено локально; CI ловить те саме порушення (C3) |
-| B3 | зміна заголовка PR після зеленого прогону (C8) | автор | **[заповнити]** тригер `pull_request: edited` перезапускає CI, Commit Messages червоний |
-| B4 | мердж PR із червоним CI | автор | **[заповнити]** кнопка неактивна, «Merging is blocked»; обходу для адміністратора немає |
+| B3 | зміна заголовка PR #14 на `update docs` після зеленого прогону (C8) | автор | тригер `pull_request: edited` перезапустив CI; Commit Messages червоний за 6 с, «Required checks failing», кнопка merge неактивна |
+| B4 | мердж PR із червоним CI | автор | кнопка **Merge pull request** неактивна на C4, C5, C7, C8, C9 (скріншоти в розділі 3); галочки обходу правил для адміністратора немає |
+
+B1, вивід `git push` (hook `pre-push` пройшов, бо код чистий; відхилив сервер):
+
+```
+remote: error: GH013: Repository rule violations found for refs/heads/main.
+remote: - Changes must be made through a pull request.
+remote: - 10 of 10 required status checks are expected.
+ ! [remote rejected] main -> main (push declined due to repository rule violations)
+```
 
 ## 5. CD
 
@@ -145,7 +154,7 @@ PR із гілки `feat/subscriptions-by-user-index` (фонова міграц
 | Перевірка | Результат |
 |---|---|
 | `grep -nE "ssh\|scp\|5\.222\|sslip\|secrets\.\|DB_URL\|postgres://" .github/workflows/*.yml` | один збіг: `password: ${{ secrets.GITHUB_TOKEN }}` у кроці входу в GHCR (job Publish) |
-| Секрети репозиторію (Settings → Secrets and variables → Actions) | **[заповнити: скріншот, очікується порожній список]** |
+| Секрети репозиторію (Settings → Secrets and variables → Actions) | «This repository has no secrets», «This environment has no secrets»: CI не має чим звернутися ні до сервера, ні до баз ([скріншот](audit-task-4/secrets.png)) |
 | Порти сервера ззовні (`Test-NetConnection`) | 5432, 6379, 8080, 8081, 8082, 9090 — закриті; 80, 443 — відкриті; 22 — лише з адреси автора (firewall Hetzner) |
 | Контейнери на сервері (`docker ps`) | назовні опубліковано лише `0.0.0.0:80` і `0.0.0.0:443` (Traefik); PostgreSQL і Redis — `5432/tcp`, `6379/tcp` без публікації |
 | Хто читає реєстр | сервер, classic PAT лише з `read:packages` |
