@@ -32,6 +32,16 @@ Ruleset репозиторію (стан за GitHub API `rules/branches/main`):
 
 ![ruleset](audit-task-4/01-ruleset.png) **[заповнити: скріншот сторінки ruleset]**
 
+### Знахідка аудиту: три перевірки не були обов'язковими
+
+Перший прогін PR #15–#22 показав, що ruleset не відповідає таблиці вище. За GitHub API на 2026-12-06 18:50 UTC обов'язковими були лише 7 перевірок: `Unit Tests`, `Build`, `Commit Messages`, `Docker Images`, `Integration Tests`, `Generated Code Is Up To Date`, `Smoke Test on Docker Compose`. Не вистачало `Linting`, `End-to-End Tests (Playwright)` і `Test Coverage`; також було `strict: false` (гілка могла відставати від `main`) і дозволено rebase.
+
+Наслідок: на PR зі стилем, лінтом, межами шарів і правилом міграцій (C1, C2, C3, C6) CI був червоний, але GitHub писав **«Able to merge — Some non-required checks are failing»**, і кнопка merge була активна:
+
+![C2 до виправлення ruleset: Linting червоний, мердж дозволено](audit-task-4/c2-before-ruleset-fix.png)
+
+Тобто CI ловив порушення, а захист `main` — ні. Виправлено в налаштуваннях ruleset **[заповнити: час]**; скріншоти C1, C2, C3, C6 у розділі 3 зроблено після виправлення.
+
 **Що сталося по дорозі.** Ruleset вимагав перевірки за старими назвами job-ів: `Build and Smoke Test`, а потім `Linting (services/…)` після того, як матрицю лінтингу замінили одним job-ом. Нові назви ніколи не надсилали статус, тож PR #5 і PR #7 висіли в стані «Expected — Waiting for status to be reported» і не мержились, хоча весь CI був зелений. Це той ризик, про який попереджає [delivery.md](spec/delivery.md): перейменування job-а вимагає одночасно оновити ruleset.
 
 ## 2. Локальні hooks
@@ -46,20 +56,35 @@ Ruleset репозиторію (стан за GitHub API `rules/branches/main`):
 
 ## 3. CI на pull request
 
-**[заповнити: номери PR після відкриття; скріншот кожного PR з червоним CI і сірою кнопкою merge]**
-
 | № | Гілка | Що змінено | PR | Job, що впав | Помилка | Merge |
 |---|---|---|---|---|---|---|
-| C0 | `audit/c0-clean` | посилання на runbook у `delivery.md` (контроль) | # | — (усе зелене) | — | дозволено |
-| C1 | `audit/c1-style` | невідформатована функція в `shared/buildinfo` | # | Linting | `error: shared is not formatted; run 'make fmt'` | заблоковано |
-| C2 | `audit/c2-lint` | `os.Remove("x")` без перевірки помилки | # | Linting | `Error return value of os.Remove is not checked (errcheck)` | заблоковано |
-| C3 | `audit/c3-arch` | use case імпортує PostgreSQL-репозиторій | # | Linting (крок `make arch`) | `Component usecase-impl shouldn't depend on …/internal/repository/postgres` | заблоковано |
-| C4 | `audit/c4-build` | змінна, що посилається на неоголошене `undefinedName` | # | Build, Linting, Unit, Integration, Coverage, Smoke, E2E, Docker Images | `shared/buildinfo/buildinfo.go:8: undefined: undefinedName` | заблоковано |
-| C5 | `audit/c5-test` | зламане очікування в тесті `/version` | # | Unit Tests, Integration Tests, Test Coverage | `--- FAIL: TestNewHandler/success_-_version_reports_the_build_commit` | заблоковано |
-| C6 | `audit/c6-migration` | `CREATE INDEX` у блокуючій міграції `000002` | # | Linting (крок `make migrations-check`) | `…/000002_demo_index.up.sql: an index is built in migrations/background/ with CREATE INDEX CONCURRENTLY` | заблоковано |
-| C7 | `audit/c7-commit-msg` | коміт `fixed stuff` | # | Commit Messages | `error: commit message: "fixed stuff" expected <type>(<scope>): <description>` | заблоковано |
-| C8 | `audit/c0-clean` | заголовок PR змінено на `update docs` після зеленого прогону | # | Commit Messages (перезапуск на `edited`) | заголовок PR не за форматом | заблоковано |
-| C9 | `audit/c9-generated` | ручна правка `wire_gen.go` | # | Generated Code Is Up To Date | `error: generated code is out of date; run 'make generate' and commit the result` | заблоковано |
+| C0 | `audit/c0-clean` | посилання на runbook у `delivery.md` (контроль) | #14 | — (усе зелене) | — | дозволено |
+| C1 | `audit/c1-style` | невідформатована функція в `shared/buildinfo` | #15 | Linting | `error: shared is not formatted; run 'make fmt'` | заблоковано |
+| C2 | `audit/c2-lint` | `os.Remove("x")` без перевірки помилки | #16 | Linting | `Error return value of os.Remove is not checked (errcheck)` | заблоковано |
+| C3 | `audit/c3-arch` | use case імпортує PostgreSQL-репозиторій | #17 | Linting (крок `make arch`) | `Component usecase-impl shouldn't depend on …/internal/repository/postgres` | заблоковано |
+| C4 | `audit/c4-build` | змінна, що посилається на неоголошене `undefinedName` | #18 | Build, Linting, Unit, Integration, Coverage, Smoke, E2E, Docker Images | `shared/buildinfo/buildinfo.go:8: undefined: undefinedName` | заблоковано |
+| C5 | `audit/c5-test` | зламане очікування в тесті `/version` | #19 | Unit Tests, Integration Tests, Test Coverage | `--- FAIL: TestNewHandler/success_-_version_reports_the_build_commit` | заблоковано |
+| C6 | `audit/c6-migration` | `CREATE INDEX` у блокуючій міграції `000002` | #20 | Linting (крок `make migrations-check`) | `…/000002_demo_index.up.sql: an index is built in migrations/background/ with CREATE INDEX CONCURRENTLY` | заблоковано |
+| C7 | `audit/c7-commit-msg` | коміт `fixed stuff` | #21 | Commit Messages | `error: commit message: "fixed stuff" expected <type>(<scope>): <description>` | заблоковано |
+| C8 | `audit/c0-clean` | заголовок PR змінено на `update docs` після зеленого прогону | #14 | Commit Messages (перезапуск на `edited`) | заголовок PR не за форматом | заблоковано |
+| C9 | `audit/c9-generated` | ручна правка `wire_gen.go` | #22 | Generated Code Is Up To Date | `error: generated code is out of date; run 'make generate' and commit the result` | заблоковано |
+
+### Скріншоти
+
+На кожному: червона перевірка з позначкою **Required**, статус «Required checks failing» і неактивна кнопка **Merge pull request**.
+
+| № | Скріншот |
+|---|---|
+| C0 | **[заповнити: `c0.png` — усе зелене, мердж дозволено]** |
+| C1 | **[заповнити: `c1.png` після виправлення ruleset]** |
+| C2 | **[заповнити: `c2.png` після виправлення ruleset]** |
+| C3 | **[заповнити: `c3.png` після виправлення ruleset]** |
+| C4 | ![C4: Build і ще 7 job-ів червоні, мердж заблоковано](audit-task-4/c4.png) |
+| C5 | ![C5: Unit Tests, Integration Tests, Test Coverage червоні, мердж заблоковано](audit-task-4/c5.png) |
+| C6 | **[заповнити: `c6.png` після виправлення ruleset]** |
+| C7 | ![C7: Commit Messages червоний, мердж заблоковано](audit-task-4/c7.png) |
+| C8 | **[заповнити: `c8.png` — C0 із заголовком `update docs`]** |
+| C9 | ![C9: Generated Code Is Up To Date червоний, мердж заблоковано](audit-task-4/c9.png) |
 
 Не показано окремо: покриття нижче 80%. Job Test Coverage падає в C4 і C5, але через тести, що не компілюються чи падають, а не через поріг. Поріг перевірено в Завданні 3 ([audit-task-3.md](audit-task-3.md)).
 
