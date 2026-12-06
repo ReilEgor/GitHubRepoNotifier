@@ -22,4 +22,10 @@ LABEL org.opencontainers.image.source="https://github.com/ReilEgor/GitHubRepoNot
 	org.opencontainers.image.title="reponotifier-$SERVICE"
 COPY --from=build /out/service /service
 USER nonroot:nonroot
+# The binary does everything itself (docs/spec/delivery.md): run = blocking migrations, then the server.
 ENTRYPOINT ["/service"]
+CMD ["run"]
+# Healthy means /readyz answers 200: the migrations are applied and the dependencies answer. Traefik routes only to
+# healthy containers, and the deploy agent waits for it. During start-period failures do not count, and the check runs
+# every second, so a new copy turns healthy as soon as it is ready.
+HEALTHCHECK --interval=10s --timeout=5s --retries=3 --start-period=5m --start-interval=1s CMD ["/service", "healthcheck"]

@@ -28,7 +28,13 @@ func initApp(ctx context.Context, cfg Config) (*App, func(), error) {
 	repositoryUseCase := usecase.NewRepositoryUseCase(repositoryRepository, gitHubClient)
 	server := grpc.NewServer(repositoryUseCase)
 	grpcServer := provideGRPCServer(cfg, server)
-	app := newApp(grpcServer)
+	handler, err := provideProbe(pool, cmdable)
+	if err != nil {
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	app := newApp(grpcServer, handler)
 	return app, func() {
 		cleanup2()
 		cleanup()

@@ -9,8 +9,10 @@ import (
 
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/internal/infrastructure/ratelimit"
 	httptransport "github.com/ReilEgor/GitHubRepoNotifier/services/subscription/internal/transport/http"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/internal/transport/http/middleware"
+	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/migrations"
 )
 
 // App is the assembled service.
@@ -56,27 +59,53 @@ func providePool(ctx context.Context, cfg Config) (*pgxpool.Pool, func(), error)
 	return pool, pool.Close, nil
 }
 
-// provideLimiter returns the limiter that counts requests in Redis.
-func provideLimiter(cfg Config) (middleware.Limiter, func(), error) {
-	limit, window, err := ratelimit.ParseRate(cfg.RateLimit)
-	if err != nil {
-		return nil, nil, fmt.Errorf("rate limit: %w", err)
-	}
+// provideRedis returns the client of the Redis that keeps the rate limit counters.
+func provideRedis(cfg Config) (*redis.Client, func()) {
 	client := ratelimit.NewClient(net.JoinHostPort(cfg.RedisHost, cfg.RedisPort), cfg.RedisPassword)
-	return ratelimit.NewRedis(client, limit, window), func() {
+	return client, func() {
 		if err := client.Close(); err != nil {
 			slog.Warn("close redis client", slog.String("error", err.Error()))
 		}
-	}, nil
+	}
 }
 
-func provideRouter(h *httptransport.Handler, limiter middleware.Limiter, cfg Config) (*gin.Engine, error) {
+// provideLimiter returns the limiter that counts requests in Redis.
+func provideLimiter(cfg Config, client *redis.Client) (middleware.Limiter, error) {
+	limit, window, err := ratelimit.ParseRate(cfg.RateLimit)
+	if err != nil {
+		return nil, fmt.Errorf("rate limit: %w", err)
+	}
+	return ratelimit.NewRedis(client, limit, window), nil
+}
+
+// provideProbe returns the service endpoints. The service is ready when the database has its blocking migrations and
+// both PostgreSQL and Redis answer; tracking is not checked, it is a separate deployment behind Traefik.
+func provideProbe(pool *pgxpool.Pool, client *redis.Client) (http.Handler, error) {
+	latest, err := migration.Latest(migrations.Blocking)
+	if err != nil {
+		return nil, fmt.Errorf("read built-in migrations: %w", err)
+	}
+	return probe.NewHandler(buildinfo.Commit,
+		probe.Check{Name: "migrations", Run: migration.BlockingApplied(pool, latest)},
+		probe.Check{Name: "postgres", Run: pool.Ping},
+		probe.Check{Name: "redis", Run: func(ctx context.Context) error {
+			if err := client.Ping(ctx).Err(); err != nil {
+				return fmt.Errorf("ping redis: %w", err)
+			}
+			return nil
+		}},
+	), nil
+}
+
+func provideRouter(
+	h *httptransport.Handler, limiter middleware.Limiter, cfg Config, probeHandler http.Handler,
+) (*gin.Engine, error) {
 	engine, err := httptransport.NewRouter(
 		h,
 		limiter,
 		cfg.APIKey,
 		cfg.TrustedProxies,
-		probe.NewHandler(buildinfo.Commit),
+		probeHandler,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build router: %w", err)

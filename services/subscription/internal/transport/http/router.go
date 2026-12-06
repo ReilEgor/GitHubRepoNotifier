@@ -9,7 +9,7 @@ import (
 	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/internal/transport/http/middleware"
 )
 
-// NewRouter returns the Gin engine with all routes. probe serves /health and /version.
+// NewRouter returns the Gin engine with all routes. probe serves /health, /readyz and /version.
 // X-Forwarded-For is honored only when the request comes from one of trustedProxies
 // (IPs or CIDRs); with none, the caller's address is the TCP peer, so the header cannot dodge the rate limit.
 func NewRouter(
@@ -23,6 +23,7 @@ func NewRouter(
 	r.Use(middleware.RequestID(), middleware.AccessLog(), middleware.Recovery(), middleware.HandleErrors())
 
 	r.GET("/health", gin.WrapH(probe))
+	r.GET("/readyz", gin.WrapH(probe))
 	r.GET("/version", gin.WrapH(probe))
 
 	api := r.Group("/api/v1", middleware.RateLimit(limiter))

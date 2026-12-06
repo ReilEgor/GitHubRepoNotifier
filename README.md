@@ -66,7 +66,7 @@ RepoNotifier дає одну просту дію: вказати пошту та
 - фонове сканування релізів і сповіщення листом;
 - веб-інтерфейс для цих дій;
 - REST API, яким користується веб-інтерфейс;
-- службові точки `/health` та `/version` у кожному сервісі (`/version` повертає хеш коміту, з якого зібрано сервіс).
+- службові точки `/health`, `/readyz` та `/version` у кожному сервісі (`/readyz` — `200`, коли застосовано міграції й відповідають PostgreSQL і Redis; `/version` повертає хеш коміту, з якого зібрано сервіс).
 
 **Свідомо не входить:**
 
@@ -182,7 +182,7 @@ ER-схеми — у [docs/spec/data.md](docs/spec/data.md), оновлення 
 │   ├── subscription/       підписки, сага, REST API
 │   ├── tracking/           сканер релізів
 │   └── notification/       відправник листів
-├── shared/                 спільний код: контракти повідомлень, логер, /health і /version
+├── shared/                 спільний код: контракти повідомлень, логер, /health, /readyz і /version, міграції, підкоманди
 ├── scripts/check.sh        усі перевірки; його викликають Makefile, hooks і CI
 ├── .githooks/              pre-commit, commit-msg і pre-push
 ├── .github/workflows/      CI
@@ -244,6 +244,8 @@ make check      # усі перевірки
 | `make run-subscription`, `run-tracking`, `run-notification` | запускає один сервіс |
 
 Інфраструктура для розробки: `docker compose up -d --wait` піднімає PostgreSQL ×2 і Redis на портах `15432`, `15433`, `16379`; `docker compose --profile migrate run --rm migrate-subscription` і `… migrate-tracker` застосовують міграції. Приклад змінних — `.env.example`. Рішення — [ADR-0008](docs/adr/0008-environment-and-integration-tests.md).
+
+Бінарник кожного сервісу (і його Docker-образ, `make images`) має підкоманди: `run` (за замовчуванням: блокуючі міграції, потім сервер), `migrate`, `serve`, `healthcheck`. Міграції вбудовані в бінарник, тож образ сам застосовує схему своєї версії ([ADR-0013](docs/adr/0013-migrations-run-from-the-service-image-on-start.md), [delivery.md](docs/spec/delivery.md)).
 
 Перевірити версію запущеного сервісу:
 

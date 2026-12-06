@@ -10,9 +10,15 @@ import (
 	"syscall"
 
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/config"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/ctxlog"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/command"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/httpserver"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/caarlos0/env/v11"
+
+	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/migrations"
 )
 
 func main() {
@@ -20,16 +26,42 @@ func main() {
 	logger := slog.New(ctxlog.NewHandler(jsonHandler)).With(slog.String("service", "subscription"))
 	slog.SetDefault(logger)
 
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		logger.Error("service stopped", slog.String("error", err.Error()))
 		os.Exit(1)
 	}
 }
 
-func run() error {
+func run(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	if err := command.Run(ctx, args, command.Service{
+		Migrate:  migrate,
+		Serve:    serve,
+		ReadyURL: "http://127.0.0.1:" + config.Env("APP_HTTP_PORT", defaultHTTPPort) + "/readyz",
+		Ready:    probe.Ready,
+	}); err != nil {
+		return fmt.Errorf("%s: %w", command.Name(args), err)
+	}
+	return nil
+}
+
+// migrate applies the blocking migrations built into the binary; it needs DB_URL only.
+func migrate(ctx context.Context) error {
+	cfg, err := env.ParseAs[DBConfig]()
+	if err != nil {
+		return fmt.Errorf("read config: %w", err)
+	}
+	seq := migration.Sequence{Source: migrations.Blocking, Table: migration.BlockingTable}
+	if err := migration.Up(ctx, cfg.DBURL, seq); err != nil {
+		return fmt.Errorf("apply blocking migrations: %w", err)
+	}
+	return nil
+}
+
+// serve runs the HTTP server until ctx is canceled.
+func serve(ctx context.Context) error {
 	cfg, err := env.ParseAs[Config]()
 	if err != nil {
 		return fmt.Errorf("read config: %w", err)

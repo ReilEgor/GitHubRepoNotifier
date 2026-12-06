@@ -23,7 +23,7 @@ func AccessLog() gin.HandlerFunc {
 			route = unmatchedRoute
 		}
 		level := slog.LevelInfo
-		if route == "/health" || route == "/version" {
+		if route == "/health" || route == "/readyz" || route == "/version" {
 			level = slog.LevelDebug
 		}
 		slog.LogAttrs(c.Request.Context(), level, "request completed",
