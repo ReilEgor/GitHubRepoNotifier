@@ -40,6 +40,8 @@ jobs:
         run: make lint
       - name: Layer boundaries (go-arch-lint)
         run: make arch
+      - name: Migration rules (no index or data change in the blocking migrations)
+        run: make migrations-check
 
   build:
     name: Build
@@ -201,3 +203,4 @@ jobs:
           name: mutation-reports
           path: reports/mutation
           if-no-files-found: ignore
+

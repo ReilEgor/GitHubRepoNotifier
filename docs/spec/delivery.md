@@ -24,6 +24,7 @@ Prod поки не існує. Вимога до нього одна: той с�
 | Стиль | Linting | код не відформатовано `gofmt`/`goimports` | `make fmt-check` | так |
 | Лінт | Linting | правила `.golangci.yml`: непрочитані помилки, заборонені виклики тощо | `make lint` | так |
 | Межі шарів | Linting | залежність, заборонена `.go-arch-lint.yml` | `make arch` | так |
+| Правила міграцій | Linting | індекс чи зміна даних у блокуючих міграціях; індекс без `CONCURRENTLY` у фонових; `up` без `down` | `make migrations-check` | так |
 | Збірка | Build | код не компілюється | `make build` | так |
 | Модульні тести | Unit Tests | порушена логіка, гонки (`-race`) | `make unit` | так |
 | Інтеграційні тести | Integration Tests | SQL, транзакції, Redis, gRPC | `make test-integration` | так |

@@ -2,7 +2,7 @@
 # Single entry point for every project check.
 # The Makefile, the git hooks and CI all call this script, so they run exactly the same commands.
 #
-# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|commit-msg|commits>
+# Usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|commit-msg|commits|migrations>
 #
 #   unit        fast tests, no Docker
 #   integration tests on a real PostgreSQL started by Testcontainers (needs Docker)
@@ -15,6 +15,7 @@
 #   images      the Docker image of every service, built and not pushed (needs Docker)
 #   commit-msg  FILE: the message of one commit is in the format of standards/git-workflow.md (the commit-msg hook)
 #   commits     BASE HEAD: every commit of the range and $PR_TITLE are in that format (CI)
+#   migrations  the migration files follow the blocking/background rules of docs/spec/delivery.md
 #
 # Variables: COVER_MODULES (modules to measure), COVER_MIN (fail below this percent of a module in COVER_GATED),
 #            MUTATION_TARGETS ("module:package ..."), MUTATION_WORKERS, MUTATION_MIN_EFFICACY, MUTATION_FLAGS.
@@ -471,6 +472,55 @@ cmd_commits() {
 	echo "commit messages are in the format"
 }
 
+# migration_error FILE MESSAGE
+migration_error() {
+	echo "error: $1: $2" >&2
+	migrations_failed=1
+}
+
+# sql_of FILE: the SQL of FILE without -- comments, so a comment does not trip the checks.
+sql_of() { sed 's/--.*//' "$1"; }
+
+# migrations: the rules of docs/spec/delivery.md (ADR-0014) that a pattern can check.
+#   migrations/              structural changes only: from 000002 no index and no data change, whose time grows with
+#                            the table; 000001 runs on an empty database and is the exception
+#   migrations/background/   every index is built and dropped CONCURRENTLY, one statement per such file, since
+#                            CONCURRENTLY cannot run in a transaction
+#   both                     every up has its down
+cmd_migrations() {
+	migrations_failed=0
+	for s in subscription tracking; do
+		dir=services/$s/migrations
+		step "migration rules $s"
+		for f in "$dir"/*.up.sql "$dir"/background/*.up.sql; do
+			[ -e "$f" ] || continue
+			down=${f%.up.sql}.down.sql
+			[ -e "$down" ] || migration_error "$f" "has no ${down##*/}"
+		done
+		for f in "$dir"/*.up.sql; do
+			case "${f##*/}" in 000001_*) continue ;; esac
+			if sql_of "$f" | grep -Eiq 'CREATE[[:space:]]+(UNIQUE[[:space:]]+)?INDEX'; then
+				migration_error "$f" "an index is built in migrations/background/ with CREATE INDEX CONCURRENTLY"
+			fi
+			if sql_of "$f" | grep -Eiq '^[[:space:]]*(UPDATE|DELETE|INSERT)[[:space:]]'; then
+				migration_error "$f" "a data change goes to migrations/background/, in batches"
+			fi
+		done
+		for f in "$dir"/background/*.sql; do
+			[ -e "$f" ] || continue
+			if sql_of "$f" | grep -Eio '(CREATE[[:space:]]+(UNIQUE[[:space:]]+)?|DROP[[:space:]]+)INDEX([[:space:]]+CONCURRENTLY)?' |
+				grep -viq CONCURRENTLY; then
+				migration_error "$f" "an index is created and dropped CONCURRENTLY, so writes to the table go on"
+			fi
+			if sql_of "$f" | grep -iq CONCURRENTLY && [ "$(sql_of "$f" | tr -cd ';' | wc -c)" -gt 1 ]; then
+				migration_error "$f" "a CONCURRENTLY statement is alone in its file: it cannot run in a transaction"
+			fi
+		done
+	done
+	[ "$migrations_failed" -eq 0 ] || exit 1
+	echo "migrations follow the rules"
+}
+
 # Images are tagged $IMAGE_PREFIX-<service>:<commit>; CI sets the prefix to the registry path before publishing.
 IMAGE_PREFIX=${IMAGE_PREFIX:-reponotifier}
 
@@ -541,8 +591,9 @@ e2e) cmd_e2e ;;
 images) cmd_images ;;
 commit-msg) cmd_commit_msg "${2:-}" ;;
 commits) cmd_commits "${2:-}" "${3:-}" ;;
+migrations) cmd_migrations ;;
 *)
-	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|commit-msg|commits>" >&2
+	echo "usage: sh scripts/check.sh <fmt|fmt-check|lint|arch|unit|integration|test|cover|cover-unit|mutation|build|generate|generate-check|smoke|e2e|images|commit-msg|commits|migrations>" >&2
 	exit 2
 	;;
 esac

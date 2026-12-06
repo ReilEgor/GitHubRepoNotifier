@@ -36,6 +36,7 @@ func recorder(calls *[]string, failing string, withDB bool) Service {
 	}
 	if withDB {
 		s.Migrate = step("migrate")
+		s.MigrateBackground = step("migrate background")
 	}
 	return s
 }
@@ -70,6 +71,31 @@ func TestRun(t *testing.T) {
 			args:      []string{"migrate"},
 			withDB:    true,
 			wantCalls: []string{"migrate"},
+		},
+		{
+			name:      "success - migrate --background applies only the background migrations",
+			args:      []string{"migrate", "--background"},
+			withDB:    true,
+			wantCalls: []string{"migrate background"},
+		},
+		{
+			name:      "error - failed background migration is reported",
+			args:      []string{"migrate", "--background"},
+			withDB:    true,
+			failing:   "migrate background",
+			wantCalls: []string{"migrate background"},
+			wantErr:   errStep,
+		},
+		{
+			name:    "error - background flag on another command",
+			args:    []string{"serve", "--background"},
+			withDB:  true,
+			wantErr: ErrUsage,
+		},
+		{
+			name:    "error - migrate --background without a database",
+			args:    []string{"migrate", "--background"},
+			wantErr: ErrUsage,
 		},
 		{
 			name:      "success - serve does not migrate",

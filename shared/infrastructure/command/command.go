@@ -9,12 +9,17 @@ import (
 )
 
 // ErrUsage means the arguments name no known subcommand.
-var ErrUsage = errors.New("usage: <service> [run|migrate|serve|healthcheck]")
+var ErrUsage = errors.New("usage: <service> [run | migrate [--background] | serve | healthcheck]")
+
+// backgroundFlag selects the background migrations: indexes and data updates applied after the switch (ADR-0014).
+const backgroundFlag = "--background"
 
 // Service is what one service does for each subcommand.
 type Service struct {
 	// Migrate applies the blocking migrations; nil for a service without a database.
 	Migrate func(ctx context.Context) error
+	// MigrateBackground applies the background migrations; nil for a service without a database.
+	MigrateBackground func(ctx context.Context) error
 	// Serve runs the server until ctx is canceled.
 	Serve func(ctx context.Context) error
 	// ReadyURL is the service's own /readyz, asked by healthcheck.
@@ -27,12 +32,14 @@ type Service struct {
 //
 //	run          blocking migrations, then the server: the default command of the image
 //	migrate      blocking migrations only
+//	migrate --background  background migrations only; the deploy agent runs it after the switch
 //	serve        the server only
 //	healthcheck  exits non-zero unless the running server answers /readyz with 200
 func Run(ctx context.Context, args []string, s Service) error {
 	name := Name(args)
-	if len(args) > 1 {
-		return fmt.Errorf("%w: %s takes no arguments", ErrUsage, name)
+	background := len(args) == 2 && name == "migrate" && args[1] == backgroundFlag
+	if len(args) > 1 && !background {
+		return fmt.Errorf("%w: unexpected arguments %q", ErrUsage, args[1:])
 	}
 
 	switch name {
@@ -44,6 +51,9 @@ func Run(ctx context.Context, args []string, s Service) error {
 	case "migrate":
 		if s.Migrate == nil {
 			return fmt.Errorf("%w: this service has no database to migrate", ErrUsage)
+		}
+		if background {
+			return s.MigrateBackground(ctx)
 		}
 		return migrate(ctx, s)
 	case "serve":

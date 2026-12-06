@@ -238,14 +238,15 @@ make check      # усі перевірки
 | `make generate` | перегенерує protobuf і wire |
 | `make generate-check` | падає, якщо згенерований код застарів |
 | `make build` | збирає сервіси в `bin/`, вшиваючи хеш коміту для `/version` |
+| `make migrations-check` | перевіряє правила міграцій: у блокуючих немає індексів і змін даних, фонові індекси — `CONCURRENTLY` |
 | `make images` | збирає Docker-образ кожного сервісу без push (потрібен Docker) |
 | `make smoke` | Docker Compose: міграції, сервіси, шлях підписка → підтвердження → список → відписка (потрібен Docker, у CI) |
-| `make check` | формат, лінтер, межі шарів, `unit`, `build` — те, що запускають hooks; Docker не потрібен |
+| `make check` | формат, лінтер, межі шарів, правила міграцій, `unit`, `build` — те, що запускають hooks; Docker не потрібен |
 | `make run-subscription`, `run-tracking`, `run-notification` | запускає один сервіс |
 
 Інфраструктура для розробки: `docker compose up -d --wait` піднімає PostgreSQL ×2 і Redis на портах `15432`, `15433`, `16379`; `docker compose --profile migrate run --rm migrate-subscription` і `… migrate-tracker` застосовують міграції. Приклад змінних — `.env.example`. Рішення — [ADR-0008](docs/adr/0008-environment-and-integration-tests.md).
 
-Бінарник кожного сервісу (і його Docker-образ, `make images`) має підкоманди: `run` (за замовчуванням: блокуючі міграції, потім сервер), `migrate`, `serve`, `healthcheck`. Міграції вбудовані в бінарник, тож образ сам застосовує схему своєї версії ([ADR-0013](docs/adr/0013-migrations-run-from-the-service-image-on-start.md), [delivery.md](docs/spec/delivery.md)).
+Бінарник кожного сервісу (і його Docker-образ, `make images`) має підкоманди: `run` (за замовчуванням: блокуючі міграції, потім сервер), `migrate`, `migrate --background` (індекси й оновлення даних з `migrations/background/`), `serve`, `healthcheck`. Міграції вбудовані в бінарник, тож образ сам застосовує схему своєї версії ([ADR-0013](docs/adr/0013-migrations-run-from-the-service-image-on-start.md), [delivery.md](docs/spec/delivery.md)).
 
 Перевірити версію запущеного сервісу:
 

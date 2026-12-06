@@ -19,7 +19,7 @@ import (
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5" // registers the pgx5 database driver.
 )
 
-// LockTimeout bounds how long a blocking migration waits for a lock held by running queries; a migration that would
+// LockTimeout bounds how long a migration waits for a lock held by running queries; a migration that would
 // wait longer fails instead of stalling every query queued behind it.
 const LockTimeout = 5 * time.Second
 
@@ -27,17 +27,36 @@ const LockTimeout = 5 * time.Second
 // migrate/migrate container of the local Compose file and the integration tests write to it too.
 const BlockingTable = "schema_migrations"
 
+// BackgroundTable is the version table of the background migrations: indexes built CONCURRENTLY and data updates,
+// applied by a separate container after the switch (ADR-0014).
+const BackgroundTable = "schema_migrations_background"
+
 const appliedBlockingQuery = "SELECT version, dirty FROM schema_migrations"
 
 // Sequence is one ordered set of migrations and the table that records which of them are applied.
 type Sequence struct {
 	Source fs.FS
-	Table  string
+	// Dir is the directory of Source that holds the files; empty means its root.
+	Dir   string
+	Table string
 }
 
-// Up applies every migration of seq that the database at dsn has not applied yet.
+func (s Sequence) dir() string {
+	if s.Dir == "" {
+		return "."
+	}
+	return s.Dir
+}
+
+// Up applies every migration of seq that the database at dsn has not applied yet. A sequence without migration files,
+// such as an empty background directory, applies nothing and is not an error.
 func Up(ctx context.Context, dsn string, seq Sequence) error {
 	const op = "migration.Up"
+
+	if _, err := Latest(seq); errors.Is(err, os.ErrNotExist) {
+		slog.InfoContext(ctx, "no migrations", slog.String("op", op), slog.String("table", seq.Table))
+		return nil
+	}
 
 	m, err := newMigrate(dsn, seq)
 	if err != nil {
@@ -76,7 +95,7 @@ func newMigrate(dsn string, seq Sequence) (*migrate.Migrate, error) {
 	q.Set("lock_timeout", LockTimeout.String())
 	u.RawQuery = q.Encode()
 
-	src, err := iofs.New(seq.Source, ".")
+	src, err := iofs.New(seq.Source, seq.dir())
 	if err != nil {
 		return nil, fmt.Errorf("open migrations of %s: %w", seq.Table, err)
 	}
@@ -87,11 +106,12 @@ func newMigrate(dsn string, seq Sequence) (*migrate.Migrate, error) {
 	return m, nil
 }
 
-// Latest returns the highest version among the migrations of src.
-func Latest(src fs.FS) (uint, error) {
+// Latest returns the highest version among the migrations of seq; an error wrapping os.ErrNotExist means there are
+// none.
+func Latest(seq Sequence) (uint, error) {
 	const op = "migration.Latest"
 
-	s, err := iofs.New(src, ".")
+	s, err := iofs.New(seq.Source, seq.dir())
 	if err != nil {
 		return 0, fmt.Errorf("%s: open migrations: %w", op, err)
 	}
@@ -117,9 +137,14 @@ func Latest(src fs.FS) (uint, error) {
 	}
 }
 
-// BlockingApplied returns a readiness check: it passes when the database has applied, cleanly, the blocking migration
-// latest or a newer one. A newer one is fine: during a blue-green switch the old copy keeps serving after the new copy
-// has migrated, and the expand/contract rule (ADR-0014) keeps the schema compatible with it.
+// BlockingApplied returns a readiness check: it passes when the database has every blocking migration up to latest,
+// the newest one the binary knows.
+//
+// A database ahead of the binary is fine: during a blue-green switch the old copy keeps serving after the new copy has
+// migrated, and the expand/contract rule (ADR-0014) keeps the schema compatible with it. That holds even when the newer
+// migration failed half-way and left its version dirty: the migrations the old copy needs are complete, so a broken
+// release does not take the running one out of the route. A dirty version the binary itself owns means its own
+// schema is incomplete, and the copy is not ready.
 func BlockingApplied(pool *pgxpool.Pool, latest uint) func(ctx context.Context) error {
 	return func(ctx context.Context) error {
 		const op = "migration.BlockingApplied"
@@ -131,12 +156,15 @@ func BlockingApplied(pool *pgxpool.Pool, latest uint) func(ctx context.Context) 
 		if err := pool.QueryRow(ctx, appliedBlockingQuery).Scan(&version, &dirty); err != nil {
 			return fmt.Errorf("%s: read version: %w", op, err)
 		}
-		if dirty {
-			return fmt.Errorf("%s: migration %d failed half-way", op, version)
-		}
-		if version < int64(latest) {
+		switch {
+		case version > int64(latest):
+			return nil
+		case version < int64(latest):
 			return fmt.Errorf("%s: database is at %d, the binary needs %d", op, version, latest)
+		case dirty:
+			return fmt.Errorf("%s: migration %d failed half-way", op, version)
+		default:
+			return nil
 		}
-		return nil
 	}
 }

@@ -38,25 +38,25 @@ func run(args []string) error {
 	defer stop()
 
 	if err := command.Run(ctx, args, command.Service{
-		Migrate:  migrate,
-		Serve:    serve,
-		ReadyURL: "http://127.0.0.1:" + config.Env("WORKER_HEALTH_PORT", defaultHealthPort) + "/readyz",
-		Ready:    probe.Ready,
+		Migrate:           func(ctx context.Context) error { return migrate(ctx, migrations.Blocking) },
+		MigrateBackground: func(ctx context.Context) error { return migrate(ctx, migrations.Background) },
+		Serve:             serve,
+		ReadyURL:          "http://127.0.0.1:" + config.Env("WORKER_HEALTH_PORT", defaultHealthPort) + "/readyz",
+		Ready:             probe.Ready,
 	}); err != nil {
 		return fmt.Errorf("%s: %w", command.Name(args), err)
 	}
 	return nil
 }
 
-// migrate applies the blocking migrations built into the binary; it needs DB_URL only.
-func migrate(ctx context.Context) error {
+// migrate applies one sequence of the migrations built into the binary; it needs DB_URL only.
+func migrate(ctx context.Context, seq migration.Sequence) error {
 	cfg, err := env.ParseAs[DBConfig]()
 	if err != nil {
 		return fmt.Errorf("read config: %w", err)
 	}
-	seq := migration.Sequence{Source: migrations.Blocking, Table: migration.BlockingTable}
 	if err := migration.Up(ctx, cfg.DBURL, seq); err != nil {
-		return fmt.Errorf("apply blocking migrations: %w", err)
+		return fmt.Errorf("apply %s: %w", seq.Table, err)
 	}
 	return nil
 }

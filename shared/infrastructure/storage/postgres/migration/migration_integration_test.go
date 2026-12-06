@@ -81,6 +81,34 @@ func TestUp(t *testing.T) {
 		assert.Equal(t, int64(2), version)
 	})
 
+	t.Run("success - a directory without migration files applies nothing", func(t *testing.T) {
+		dsn := server.DSN(t)
+		empty := fstest.MapFS{"background/README.md": sqlFile("rules")}
+
+		require.NoError(t, migration.Up(ctx, dsn, migration.Sequence{
+			Source: empty, Dir: "background", Table: migration.BackgroundTable,
+		}))
+	})
+
+	t.Run("success - the background sequence in a subdirectory has its own version table", func(t *testing.T) {
+		dsn := server.DSN(t)
+		files := fstest.MapFS{
+			"000001_items.up.sql":                    twoTables["000001_items.up.sql"],
+			"background/000001_items_index.up.sql":   sqlFile("CREATE INDEX CONCURRENTLY idx_items_id ON items (id);"),
+			"background/000001_items_index.down.sql": sqlFile("DROP INDEX CONCURRENTLY idx_items_id;"),
+		}
+
+		require.NoError(t, migration.Up(ctx, dsn, blocking(files)))
+		require.NoError(t, migration.Up(ctx, dsn, migration.Sequence{
+			Source: files, Dir: "background", Table: migration.BackgroundTable,
+		}))
+
+		var indexes int
+		require.NoError(t, newPool(t, dsn).QueryRow(ctx,
+			"SELECT count(*) FROM pg_indexes WHERE indexname = 'idx_items_id'").Scan(&indexes))
+		assert.Equal(t, 1, indexes, "CREATE INDEX CONCURRENTLY runs outside a transaction")
+	})
+
 	t.Run("error - a broken migration fails", func(t *testing.T) {
 		broken := fstest.MapFS{"000001_broken.up.sql": sqlFile("CREATE TABLE;")}
 
@@ -114,14 +142,14 @@ func TestUp(t *testing.T) {
 
 func TestLatest(t *testing.T) {
 	t.Run("success - the highest version", func(t *testing.T) {
-		latest, err := migration.Latest(twoTables)
+		latest, err := migration.Latest(blocking(twoTables))
 
 		require.NoError(t, err)
 		assert.Equal(t, uint(2), latest)
 	})
 
 	t.Run("error - no migrations", func(t *testing.T) {
-		_, err := migration.Latest(fstest.MapFS{})
+		_, err := migration.Latest(blocking(fstest.MapFS{}))
 
 		require.Error(t, err)
 	})
@@ -142,7 +170,16 @@ func TestBlockingApplied(t *testing.T) {
 		{name: "error - database behind the binary", source: twoTables, latest: 3, wantErr: true},
 		{name: "error - nothing applied", latest: 1, wantErr: true},
 		{
-			name:    "error - a migration failed half-way",
+			name: "success - a newer migration failed half-way, the old copy keeps serving",
+			source: fstest.MapFS{
+				"000001_items.up.sql":  twoTables["000001_items.up.sql"],
+				"000002_broken.up.sql": sqlFile("CREATE TABLE;"),
+			},
+			upFails: true,
+			latest:  1,
+		},
+		{
+			name:    "error - the binary's own migration failed half-way",
 			source:  fstest.MapFS{"000001_broken.up.sql": sqlFile("CREATE TABLE;")},
 			upFails: true,
 			latest:  1,

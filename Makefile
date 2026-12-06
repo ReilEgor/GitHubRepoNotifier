@@ -11,7 +11,7 @@ BUF_VERSION           := v1.71.0
 
 CHECK := sh scripts/check.sh
 
-.PHONY: help setup setup-lint fmt fmt-check lint arch unit test-integration test build generate generate-check smoke e2e cover cover-unit mutation images check run-subscription run-tracking run-notification clean
+.PHONY: help setup setup-lint fmt fmt-check lint arch unit test-integration test build generate generate-check smoke e2e cover cover-unit mutation images migrations-check check run-subscription run-tracking run-notification clean
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | awk -F '\t' '{ printf "  %-18s %s\n", $$1, $$2 }'
@@ -77,7 +77,10 @@ mutation: ## Mutation testing with gremlins on the critical packages; reports in
 images: ## Build the Docker image of every service without pushing it (needs Docker)
 	@$(CHECK) images
 
-check: fmt-check lint arch unit build ## Run everything the hooks run (no Docker)
+migrations-check: ## Fail if a migration breaks the blocking/background rules (docs/spec/delivery.md)
+	@$(CHECK) migrations
+
+check: fmt-check lint arch migrations-check unit build ## Run everything the hooks run (no Docker)
 
 run-subscription: build ## Run the subscription service
 	@bin/subscription
