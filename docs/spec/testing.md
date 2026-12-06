@@ -53,13 +53,13 @@
 
 | Частина | Опис |
 |---|---|
-| Інструмент | Playwright у режимі API; браузер не використовується, бо веб-сторінки немає |
+| Інструмент | Playwright у режимі API; тести веб-сторінки (тег `@browser`) — у Chromium, окремою ціллю `make e2e-web` поза CI |
 | Стек | той самий, що в `smoke` (`stack_up`), плюс фейковий GitHub `e2e/fake-github.mjs` |
 | Фейковий GitHub | окремий процес, рахує звернення; `tracking` ходить справжнім клієнтом з ретраями, circuit breaker і кешем |
 | Стан | тести читають токени й рядки з баз, бо токен надходить лише в листі |
 | Обмеження частоти | `RATE_LIMIT=5-M`, `TRUSTED_PROXIES=127.0.0.1`: кожен тест має власну «адресу» через `X-Forwarded-For`; дефолтну конфігурацію перевіряє `smoke` |
 
-Файли: `e2e/tests/journey.spec.ts` (шлях підписника, повторна підписка, паралельні запити), `e2e/tests/errors.spec.ts` (коди помилок), `e2e/tests/ratelimit.spec.ts` (`429`, неавтентифікований потік, `/health`).
+Файли: `e2e/tests/journey.spec.ts` (шлях підписника, повторна підписка, паралельні запити), `e2e/tests/errors.spec.ts` (коди помилок), `e2e/tests/ratelimit.spec.ts` (`429`, неавтентифікований потік, `/health`), `e2e/tests/web.spec.ts` (веб-сторінка в браузері, лише `make e2e-web`).
 
 Також хочу зазначити, що безсуэться не веб. Його ще немаэ.
 Але як майбутный апгрейд, додам вже зараз.
@@ -74,6 +74,7 @@
 | NFR-6 | інтеграційні `tracking` (кеш), `e2e/tests/journey.spec.ts` (GitHub питають один раз) |
 | NFR-10 | `make cover` у job `coverage` |
 | NFR-11 | `make mutation` у job `mutation` |
+| FR-9 | `e2e/tests/web.spec.ts` через `make e2e-web` (поза CI), `web_test.go` |
 | NFR-12 | `make e2e` у job `e2e` |
 | NFR-13 | `ratelimit_test.go`, `router_test.go`, інтеграційні `subscription` (рахунок на викликача, відновлення після вікна, fail-open), `e2e/tests/ratelimit.spec.ts` |
 | NFR-14 | `make unit`, `make test-integration`, `make smoke` у CI |
@@ -113,6 +114,7 @@ make cover-unit       # покриття без Docker
 make cover            # покриття з інтеграційними (Docker)
 make test-integration
 make e2e              # Docker і Node.js; звіт у e2e/playwright-report
+make e2e-web          # тести веб-сторінки в Chromium, поза CI
 make mutation         # звіти в reports/mutation/*.json
 ```
 
