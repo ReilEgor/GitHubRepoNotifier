@@ -24,6 +24,7 @@ import (
 	httptransport "github.com/ReilEgor/GitHubRepoNotifier/services/subscription/internal/transport/http"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/internal/transport/http/middleware"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/migrations"
+	"github.com/ReilEgor/GitHubRepoNotifier/services/subscription/static"
 )
 
 // App is the assembled service.
@@ -109,6 +110,7 @@ func provideRouter(
 		cfg.APIKey,
 		cfg.TrustedProxies,
 		probeHandler,
+		static.Files,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build router: %w", err)

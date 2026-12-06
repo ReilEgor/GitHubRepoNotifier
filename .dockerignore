@@ -7,3 +7,5 @@
 **/*_test.go
 **/testdata/
 **/mocks/
+# The TypeScript compiler of the web page; the image needs only the compiled files.
+**/node_modules/

@@ -51,7 +51,9 @@ MUTATION_MIN_EFFICACY=${MUTATION_MIN_EFFICACY:-0}
 MUTATION_FLAGS=${MUTATION_FLAGS:---invert-logical --invert-loopctrl --invert-assignments}
 
 # Generated code that must match its source; generate-check fails when it does not.
-GENERATED="shared/infrastructure/grpc services/subscription/cmd/subscription/wire_gen.go services/tracking/cmd/tracking/wire_gen.go"
+GENERATED="shared/infrastructure/grpc services/subscription/cmd/subscription/wire_gen.go services/tracking/cmd/tracking/wire_gen.go services/subscription/static/app.js services/subscription/static/api.js"
+# The web page (docs/spec/web.md): TypeScript in ts/, compiled by the TypeScript of package-lock.json.
+WEB_DIR=services/subscription/static
 
 # The smoke test runs on its own Compose project and ports, chosen not to clash with a locally running system.
 SMOKE_PROJECT=reponotifier-smoke
@@ -158,6 +160,9 @@ cmd_generate() {
 		step "wire $s"
 		(cd "services/$s/cmd/$s" && wire)
 	done
+	need npm
+	step "web page (TypeScript)"
+	(cd "$WEB_DIR" && npm ci --no-audit --no-fund --silent && npx tsc -p ts)
 }
 
 # Regenerates the code and fails if that changes anything, i.e. if a committed generated file is stale.

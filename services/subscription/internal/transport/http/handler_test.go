@@ -53,7 +53,7 @@ func newApp(t *testing.T, res resolver) app {
 	}
 	uc := usecase.NewSubscriptionUseCase(store, repos, res)
 	probe := http.NotFoundHandler()
-	router, err := httptransport.NewRouter(httptransport.NewHandler(uc), allowAll{}, apiKey, nil, probe)
+	router, err := httptransport.NewRouter(httptransport.NewHandler(uc), allowAll{}, apiKey, nil, probe, nil)
 	require.NoError(t, err)
 	return app{router: router, repos: repos}
 }

@@ -53,7 +53,7 @@ test: ## Run all test levels: unit, integration and e2e (needs Docker and Node.j
 build: ## Build all services into bin/
 	@$(CHECK) build
 
-generate: ## Regenerate protobuf and wire code
+generate: ## Regenerate protobuf, wire and the JavaScript of the web page (needs Node.js)
 	@$(CHECK) generate
 
 generate-check: ## Fail if generated code is out of date

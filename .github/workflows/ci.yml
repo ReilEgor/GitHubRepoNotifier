@@ -114,11 +114,17 @@ jobs:
         with:
           go-version: '1.25'
           cache: false
+      # The web page is compiled by the TypeScript of its package-lock.json (ADR-0016).
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: services/subscription/static/package-lock.json
       - name: Install pinned tools
         run: |
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           make setup
-      - name: Regenerate protobuf and wire code and fail on any difference
+      - name: Regenerate protobuf, wire code and the web page and fail on any difference
         run: make generate-check
 
   smoke:
