@@ -8,7 +8,11 @@ package main
 
 import (
 	"context"
+	"github.com/ReilEgor/GitHubRepoNotifier/libs/githubclient"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/domain/repository"
+	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/domain/service"
+	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/cache"
+	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/clients/github"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/repository/postgres"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/transport/grpc"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/usecase"
@@ -23,9 +27,17 @@ func initApp(ctx context.Context, cfg Config) (*App, func(), error) {
 		return nil, nil, err
 	}
 	repositoryRepository := postgres.NewRepositoryRepository(pool)
+	doer := provideGitHubDoer()
 	cmdable, cleanup2 := provideRedis(cfg)
-	gitHubClient := provideGitHub(cfg, cmdable)
-	repositoryUseCase := usecase.NewRepositoryUseCase(repositoryRepository, gitHubClient)
+	redisCache := cache.NewRedisCache(cmdable)
+	client, err := provideGitHubLibrary(cfg, doer, redisCache)
+	if err != nil {
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	githubClient := github.NewClient(client)
+	repositoryUseCase := usecase.NewRepositoryUseCase(repositoryRepository, githubClient)
 	server := grpc.NewServer(repositoryUseCase)
 	grpcServer := provideGRPCServer(cfg, server)
 	handler, err := provideProbe(pool, cmdable)
@@ -48,8 +60,9 @@ var repositorySet = wire.NewSet(
 	providePool, postgres.NewRepositoryRepository, wire.Bind(new(repository.RepositoryRepository), new(*postgres.RepositoryRepository)),
 )
 
-// githubSet provides the GitHub client. Replacing it switches between GitHub and the static list.
+// githubSet provides the GitHub client: the libs/githubclient library with the Redis cache and the HTTP transport of
+// tracking, behind the adapter that speaks the domain errors. Replacing it switches between GitHub and the static list.
 var githubSet = wire.NewSet(
-	provideRedis,
-	provideGitHub,
+	provideRedis, cache.NewRedisCache, wire.Bind(new(githubclient.Cache), new(*cache.RedisCache)), provideGitHubDoer,
+	provideGitHubLibrary, github.NewClient, wire.Bind(new(service.GitHubClient), new(*github.Client)),
 )

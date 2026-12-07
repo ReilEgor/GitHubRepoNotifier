@@ -7,7 +7,9 @@ import (
 	"net"
 	"net/http"
 
+	"github.com/ReilEgor/GitHubRepoNotifier/libs/githubclient"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/ctxlog"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/pprof"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
@@ -17,8 +19,6 @@ import (
 
 	sharedPostgres "github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres"
 
-	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/domain/service"
-	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/clients/github"
 	trackinggrpc "github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/transport/grpc"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/migrations"
 )
@@ -81,12 +81,33 @@ func provideRedis(cfg Config) (redis.Cmdable, func()) {
 	}
 }
 
-// provideGitHub returns the GitHub client with the Redis cache in front of it.
-func provideGitHub(cfg Config, cache redis.Cmdable) service.GitHubClient {
-	client := github.NewClient(github.Config{
-		BaseURL: cfg.GitHubAPIURL,
-		Token:   cfg.GitHubToken,
-		Timeout: cfg.GitHubHTTPTimeout,
+// provideGitHubDoer returns the HTTP transport of the GitHub client. It has no timeout of its own: the library bounds
+// every attempt with a context deadline.
+func provideGitHubDoer() githubclient.Doer {
+	return &http.Client{}
+}
+
+// provideGitHubLibrary builds the GitHub client library from the resources of tracking (ADR-0020): the transport, the
+// Redis cache and the service logger, whose handler adds request_id from the context of every call.
+func provideGitHubLibrary(cfg Config, doer githubclient.Doer, cache githubclient.Cache) (*githubclient.Client, error) {
+	lib, err := githubclient.New(githubclient.Config{
+		BaseURL:   cfg.GitHubAPIURL,
+		Token:     cfg.GitHubToken,
+		UserAgent: "reponotifier-tracking",
+		Timeout:   cfg.GitHubHTTPTimeout,
+	}, githubclient.Deps{
+		Doer:        doer,
+		Cache:       cache,
+		Logger:      slog.Default(),
+		BaseContext: systemContext,
 	})
-	return github.NewCached(client, cache)
+	if err != nil {
+		return nil, fmt.Errorf("create github client: %w", err)
+	}
+	return lib, nil
+}
+
+// systemContext is the context of log records that belong to no request, such as a circuit breaker state change.
+func systemContext() context.Context {
+	return ctxlog.WithInitiator(context.Background(), ctxlog.InitiatorSystem)
 }

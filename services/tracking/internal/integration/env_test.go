@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ReilEgor/GitHubRepoNotifier/libs/githubclient"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/pgtest"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
@@ -24,6 +25,7 @@ import (
 
 	pb "github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/grpc/trackingv1"
 
+	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/cache"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/clients/github"
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/repository/postgres"
 	trackinggrpc "github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/transport/grpc"
@@ -111,8 +113,8 @@ func (e env) count(t *testing.T, sql string, args ...any) int {
 	return n
 }
 
-// newEnv wires the real stack: gRPC server, use case, PostgreSQL repository, GitHub client with the Redis cache,
-// all but GitHub itself, which is the fake.
+// newEnv wires the real stack: gRPC server, use case, PostgreSQL repository, the GitHub client library with the Redis
+// cache behind the adapter of tracking, all but GitHub itself, which is the fake.
 func newEnv(t *testing.T, repos map[string]githubRepo, seed bool) env {
 	t.Helper()
 
@@ -124,17 +126,18 @@ func newEnv(t *testing.T, repos map[string]githubRepo, seed bool) env {
 	pool := server.NewPool(t, dir, seedPath, nil)
 
 	fake := newFakeGitHub(t, repos)
-	cache := redis.NewClient(&redis.Options{Addr: redisServer.Addr(), ContextTimeoutEnabled: true})
-	t.Cleanup(func() { closeQuietly(cache) })
+	rdb := redis.NewClient(&redis.Options{Addr: redisServer.Addr(), ContextTimeoutEnabled: true})
+	t.Cleanup(func() { closeQuietly(rdb) })
 	redisServer.Flush(t)
-	gh := github.NewCached(github.NewClient(github.Config{
+	lib, err := githubclient.New(githubclient.Config{
 		BaseURL:  fake.srv.URL,
 		Timeout:  time.Second,
 		Attempts: 2,
 		Backoff:  time.Millisecond,
-	}), cache)
+	}, githubclient.Deps{Doer: fake.srv.Client(), Cache: cache.NewRedisCache(rdb), Logger: slog.Default()})
+	require.NoError(t, err)
 
-	uc := usecase.NewRepositoryUseCase(postgres.NewRepositoryRepository(pool), gh)
+	uc := usecase.NewRepositoryUseCase(postgres.NewRepositoryRepository(pool), github.NewClient(lib))
 	g := trackinggrpc.NewGRPCServer(apiKey, trackinggrpc.NewServer(uc))
 	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:0")
 	require.NoError(t, err)

@@ -1,303 +1,126 @@
-package github_test
+package github
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"io"
+	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
-	"time"
 
-	"github.com/ReilEgor/GitHubRepoNotifier/shared/ctxlog"
+	"github.com/ReilEgor/GitHubRepoNotifier/libs/githubclient"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/domain/model"
-	"github.com/ReilEgor/GitHubRepoNotifier/services/tracking/internal/infrastructure/clients/github"
 )
 
-// fakeGitHub answers every request with the next scripted handler and counts the requests it received.
-type fakeGitHub struct {
-	srv   *httptest.Server
-	calls atomic.Int64
+// stubLibrary returns the scripted error from both methods, wrapped as the library wraps its errors.
+type stubLibrary struct {
+	err error
+	tag string
 }
 
-func newFake(t *testing.T, handler http.HandlerFunc) *fakeGitHub {
-	t.Helper()
-	f := &fakeGitHub{}
-	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		f.calls.Add(1)
-		handler(w, r)
-	}))
-	t.Cleanup(f.srv.Close)
-	return f
-}
-
-func (f *fakeGitHub) client(token string) *github.Client {
-	return github.NewClient(github.Config{
-		BaseURL:  f.srv.URL,
-		Token:    token,
-		Timeout:  100 * time.Millisecond,
-		Attempts: 3,
-		Backoff:  time.Millisecond,
-	})
-}
-
-func body(s string) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		if _, err := io.WriteString(w, s); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-		}
+func (s stubLibrary) CheckRepository(context.Context, string) error {
+	if s.err != nil {
+		return fmt.Errorf("githubclient.CheckRepository: %w", s.err)
 	}
+	return nil
 }
 
-func status(code int) http.HandlerFunc {
-	return func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(code) }
+func (s stubLibrary) LatestRelease(context.Context, string) (githubclient.Release, error) {
+	if s.err != nil {
+		return githubclient.Release{}, fmt.Errorf("githubclient.LatestRelease: %w", s.err)
+	}
+	return githubclient.Release{TagName: s.tag}, nil
 }
 
-func TestClient_CheckRepository(t *testing.T) {
+func TestClient_translatesErrors(t *testing.T) {
 	ctx := context.Background()
-
-	tests := []struct {
-		name      string
-		handler   http.HandlerFunc
-		wantErr   error
-		wantOther bool
-		wantCalls int64
-	}{
-		{name: "success - exists", handler: status(200), wantCalls: 1},
-		{name: "error - not found", handler: status(404), wantErr: model.ErrRepositoryNotFound, wantCalls: 1},
-		{
-			name:      "error - 429 is a rate limit and is not retried",
-			handler:   status(429),
-			wantErr:   model.ErrRateLimitExceeded,
-			wantCalls: 1,
-		},
-		{
-			name: "error - 403 without requests left is a rate limit and is not retried",
-			handler: func(w http.ResponseWriter, _ *http.Request) {
-				w.Header().Set("X-RateLimit-Remaining", "0")
-				w.WriteHeader(403)
-			},
-			wantErr: model.ErrRateLimitExceeded, wantCalls: 1,
-		},
-		{
-			name:      "error - other 403 is a refusal, not a rate limit, and is not retried",
-			handler:   status(403),
-			wantOther: true,
-			wantCalls: 1,
-		},
-		{name: "error - 401 is not retried", handler: status(401), wantOther: true, wantCalls: 1},
-		{
-			name:      "error - 500 is retried and then unavailable",
-			handler:   status(500),
-			wantErr:   model.ErrGitHubUnavailable,
-			wantCalls: 3,
-		},
-		{
-			name: "error - slow answer times out on every attempt",
-			handler: func(w http.ResponseWriter, r *http.Request) {
-				select {
-				case <-time.After(2 * time.Second):
-				case <-r.Context().Done():
-				}
-				w.WriteHeader(200)
-			},
-			wantErr: model.ErrGitHubUnavailable, wantCalls: 3,
-		},
+	refusal := errors.New("github answered with unexpected status 401")
+	libraryErrors := []error{
+		githubclient.ErrNotFound, githubclient.ErrNoRelease, githubclient.ErrRateLimited, githubclient.ErrUnavailable,
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			f := newFake(t, tt.handler)
-
-			err := f.client("").CheckRepository(ctx, "golang/go")
-
-			switch {
-			case tt.wantErr != nil:
-				require.ErrorIs(t, err, tt.wantErr)
-			case tt.wantOther:
-				require.Error(t, err)
-				for _, domain := range []error{model.ErrRateLimitExceeded, model.ErrGitHubUnavailable, model.ErrRepositoryNotFound} {
-					require.NotErrorIs(t, err, domain)
-				}
-			default:
-				require.NoError(t, err)
-			}
-			assert.Equal(t, tt.wantCalls, f.calls.Load())
-		})
-	}
-
-	t.Run("success - recovers when a retry succeeds", func(t *testing.T) {
-		var n atomic.Int64
-		f := newFake(t, func(w http.ResponseWriter, _ *http.Request) {
-			if n.Add(1) < 3 {
-				w.WriteHeader(502)
-				return
-			}
-			w.WriteHeader(200)
-		})
-
-		require.NoError(t, f.client("").CheckRepository(ctx, "golang/go"))
-		assert.Equal(t, int64(3), f.calls.Load())
-	})
-
-	t.Run("success - uses HEAD and sends the token", func(t *testing.T) {
-		var method, auth string
-		f := newFake(t, func(w http.ResponseWriter, r *http.Request) {
-			method, auth = r.Method, r.Header.Get("Authorization")
-			w.WriteHeader(200)
-		})
-
-		require.NoError(t, f.client("secret").CheckRepository(ctx, "golang/go"))
-		assert.Equal(t, http.MethodHead, method)
-		assert.Equal(t, "Bearer secret", auth)
-	})
-
-	t.Run("error - canceled context stops at once without retries", func(t *testing.T) {
-		f := newFake(t, status(500))
-		canceled, cancel := context.WithCancel(ctx)
-		cancel()
-
-		err := f.client("").CheckRepository(canceled, "golang/go")
-
-		require.ErrorIs(t, err, context.Canceled)
-		assert.NotErrorIs(t, err, model.ErrGitHubUnavailable)
-	})
-}
-
-func TestClient_LatestRelease(t *testing.T) {
-	ctx := context.Background()
-
-	t.Run("success - tag returned with GET", func(t *testing.T) {
-		var method, path string
-		f := newFake(t, func(w http.ResponseWriter, r *http.Request) {
-			method, path = r.Method, r.URL.Path
-			body(`{"tag_name":"go1.25.3"}`)(w, r)
-		})
-
-		got, err := f.client("").LatestRelease(ctx, "golang/go")
-
-		require.NoError(t, err)
-		assert.Equal(t, "go1.25.3", got.TagName)
-		assert.Equal(t, http.MethodGet, method)
-		assert.Equal(t, "/repos/golang/go/releases/latest", path)
-	})
 
 	tests := []struct {
 		name    string
-		handler http.HandlerFunc
+		libErr  error
 		wantErr error
 	}{
-		{name: "error - no releases", handler: status(404), wantErr: model.ErrReleaseNotFound},
-		{name: "error - rate limit", handler: status(429), wantErr: model.ErrRateLimitExceeded},
-		{name: "error - unavailable", handler: status(503), wantErr: model.ErrGitHubUnavailable},
+		{name: "error - not found", libErr: githubclient.ErrNotFound, wantErr: model.ErrRepositoryNotFound},
+		{name: "error - no release", libErr: githubclient.ErrNoRelease, wantErr: model.ErrReleaseNotFound},
+		{name: "error - rate limited", libErr: githubclient.ErrRateLimited, wantErr: model.ErrRateLimitExceeded},
+		{name: "error - unavailable", libErr: githubclient.ErrUnavailable, wantErr: model.ErrGitHubUnavailable},
+		{
+			name:    "error - deadline stays a deadline",
+			libErr:  context.DeadlineExceeded,
+			wantErr: context.DeadlineExceeded,
+		},
+		{name: "error - cancellation stays a cancellation", libErr: context.Canceled, wantErr: context.Canceled},
+		{name: "error - unknown refusal is passed on", libErr: refusal, wantErr: refusal},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := newFake(t, tt.handler)
+			c := &Client{lib: stubLibrary{err: tt.libErr}}
 
-			_, err := f.client("").LatestRelease(ctx, "golang/go")
+			checkErr := c.CheckRepository(ctx, "golang/go")
+			_, releaseErr := c.LatestRelease(ctx, "golang/go")
 
-			require.ErrorIs(t, err, tt.wantErr)
+			for _, err := range []error{checkErr, releaseErr} {
+				require.ErrorIs(t, err, tt.wantErr)
+				require.ErrorContains(t, err, tt.libErr.Error(), "the text of the library error stays for the logs")
+				for _, libErr := range libraryErrors {
+					assert.NotErrorIs(t, err, libErr, "no library error is matchable above the adapter")
+				}
+			}
 		})
 	}
-
-	t.Run("error - answer without a tag counts as no release", func(t *testing.T) {
-		f := newFake(t, body(`{}`))
-
-		_, err := f.client("").LatestRelease(ctx, "golang/go")
-
-		require.ErrorIs(t, err, model.ErrReleaseNotFound)
-	})
-
-	t.Run("error - malformed json", func(t *testing.T) {
-		f := newFake(t, body(`{`))
-
-		_, err := f.client("").LatestRelease(ctx, "golang/go")
-
-		require.Error(t, err)
-	})
 }
 
-func TestClient_circuitBreaker(t *testing.T) {
-	ctx := context.Background()
-
-	t.Run("success - a failed series is one failure, so two failed series keep it closed", func(t *testing.T) {
-		f := newFake(t, status(500))
-		c := f.client("")
-
-		for range 2 {
-			require.ErrorIs(t, c.CheckRepository(ctx, "golang/go"), model.ErrGitHubUnavailable)
-		}
-		assert.Equal(t, int64(6), f.calls.Load(), "two series of three attempts")
-
-		require.ErrorIs(t, c.CheckRepository(ctx, "golang/go"), model.ErrGitHubUnavailable)
-		assert.Equal(t, int64(9), f.calls.Load(), "the third series still reaches GitHub")
-	})
-
-	t.Run("error - three failed series open it and the next call never reaches GitHub", func(t *testing.T) {
-		f := newFake(t, status(500))
-		c := f.client("")
-		for range 3 {
-			require.ErrorIs(t, c.CheckRepository(ctx, "golang/go"), model.ErrGitHubUnavailable)
-		}
-		before := f.calls.Load()
-
-		err := c.CheckRepository(ctx, "golang/go")
-
-		require.ErrorIs(t, err, model.ErrGitHubUnavailable)
-		assert.Equal(t, before, f.calls.Load())
-	})
-
-	t.Run("success - answers that prove GitHub is up never open it", func(t *testing.T) {
-		f := newFake(t, status(404))
-		c := f.client("")
-
-		for range 10 {
-			require.ErrorIs(t, c.CheckRepository(ctx, "golang/go"), model.ErrRepositoryNotFound)
-		}
-		assert.Equal(t, int64(10), f.calls.Load())
-	})
-}
-
-func captureLogs(t *testing.T) *bytes.Buffer {
-	t.Helper()
-	var buf bytes.Buffer
-	prev := slog.Default()
-	slog.SetDefault(slog.New(ctxlog.NewHandler(slog.NewJSONHandler(&buf, nil))))
-	t.Cleanup(func() { slog.SetDefault(prev) })
-	return &buf
-}
-
-func TestClient_circuitBreakerLogs(t *testing.T) {
-	logs := captureLogs(t)
-	f := newFake(t, status(500))
-	c := f.client("")
-	for range 3 {
-		require.ErrorIs(t, c.CheckRepository(context.Background(), "golang/go"), model.ErrGitHubUnavailable)
+func TestClient_everyLibraryErrorIsTranslated(t *testing.T) {
+	libraryErrors := []error{
+		githubclient.ErrNotFound, githubclient.ErrNoRelease, githubclient.ErrRateLimited, githubclient.ErrUnavailable,
+	}
+	domain := []error{
+		model.ErrRepositoryNotFound, model.ErrReleaseNotFound, model.ErrRateLimitExceeded, model.ErrGitHubUnavailable,
 	}
 
-	ctx := ctxlog.WithRequestID(context.Background(), "req-77")
-	require.ErrorIs(t, c.CheckRepository(ctx, "golang/go"), model.ErrGitHubUnavailable)
+	for _, libErr := range libraryErrors {
+		err := translate("op", libErr)
 
-	var change, rejected map[string]any
-	for _, line := range bytes.Split(bytes.TrimSpace(logs.Bytes()), []byte{10}) {
-		var rec map[string]any
-		require.NoError(t, json.Unmarshal(line, &rec))
-		switch rec["msg"] {
-		case "circuit breaker state changed":
-			change = rec
-		case "circuit breaker rejected a call to github":
-			rejected = rec
+		matched := 0
+		for _, d := range domain {
+			if errors.Is(err, d) {
+				matched++
+			}
 		}
+		assert.Equal(t, 1, matched, "%v must become exactly one domain error", libErr)
 	}
-	require.NotNil(t, change, "opening the breaker is logged")
-	assert.Equal(t, "open", change["to"])
-	assert.Equal(t, "system", change["initiator"], "a state change is a system event")
-	require.NotNil(t, rejected, "a rejected call is logged")
-	assert.Equal(t, "req-77", rejected["request_id"], "the rejected call carries the request_id")
+}
+
+func TestClient_success(t *testing.T) {
+	c := &Client{lib: stubLibrary{tag: "v1.2.3"}}
+
+	require.NoError(t, c.CheckRepository(context.Background(), "golang/go"))
+	got, err := c.LatestRelease(context.Background(), "golang/go")
+
+	require.NoError(t, err)
+	assert.Equal(t, model.ReleaseInfo{TagName: "v1.2.3"}, got)
+}
+
+func TestNewClient(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	lib, err := githubclient.New(
+		githubclient.Config{BaseURL: srv.URL, Attempts: 1},
+		githubclient.Deps{Doer: srv.Client(), Logger: slog.New(slog.DiscardHandler)},
+	)
+	require.NoError(t, err)
+
+	err = NewClient(lib).CheckRepository(context.Background(), "golang/go")
+
+	require.ErrorIs(t, err, model.ErrRepositoryNotFound)
 }
