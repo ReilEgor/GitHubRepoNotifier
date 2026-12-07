@@ -210,7 +210,7 @@ Wall-clock профіль (`fgprof`), лише горутини обробник
 
 ## 9. Висновок: який модуль винести
 
-Найвразливіший модуль — **клієнт GitHub у `tracking`** (`internal/infrastructure/clients/github`): у ньому весь час боттлнека №1, у ньому ж повтори, паузи, circuit breaker і політика кешу, а прямі залежності від `net/http` і `go-redis` не дають виміряти чи замінити його окремо. Обмежувач частоти (~0,35 мс) і outbox (~0,1 мс на запис) за часом на три–чотири порядки менші. Рішення — [ADR-0019](adr/0019-github-client-extracted-into-a-separate-module.md), дизайн залежностей — ADR-0020 у PR бібліотеки.
+Найвразливіший модуль — **клієнт GitHub у `tracking`** (`internal/infrastructure/clients/github`): у ньому весь час боттлнека №1, у ньому ж повтори, паузи, circuit breaker і політика кешу, а прямі залежності від `net/http` і `go-redis` не дають виміряти чи замінити його окремо. Обмежувач частоти (~0,35 мс) і outbox (~0,1 мс на запис) за часом на три–чотири порядки менші. Рішення — [ADR-0019](adr/0019-github-client-extracted-into-a-separate-module.md), дизайн залежностей — [ADR-0020](adr/0020-library-declares-the-interfaces-of-its-dependencies.md), вимоги — NFR-25 у [spec.md](../spec.md) і розділ `libs/githubclient` у [components.md](spec/components.md).
 
 ## 10. Зрізані кути
 
@@ -229,5 +229,5 @@ Wall-clock профіль (`fgprof`), лише горутини обробник
 
 ## 11. Що далі
 
-- PR бібліотеки: `libs/githubclient` з інтерфейсами `Doer` і `Cache`, адаптери в `tracking`, правило arch-lint і NFR-25; ADR-0020 і рядки специфікації про бібліотеку.
+- PR бібліотеки: `libs/githubclient` з інтерфейсами `Doer` і `Cache` за ADR-0019 і ADR-0020, адаптери в `tracking`, правило arch-lint, перевірка NFR-25.
 - Після нього — повторний `make load` на новому SHA і таблиця «до / після» в цьому документі; перевірка, що бібліотека не імпортує реалізацій.

@@ -23,3 +23,4 @@
 | [0017](0017-load-runs-with-k6-against-local-compose.md) | Навантаження відтворює k6 проти локального Docker Compose з фіксованими ресурсами й реальним GitHub | approved |
 | [0018](0018-profiler-on-a-separate-internal-port.md) | Профайлер працює на окремому внутрішньому порту й за замовчуванням вимкнений | approved |
 | [0019](0019-github-client-extracted-into-a-separate-module.md) | Клієнт GitHub винесено з tracking в окремий модуль `libs/githubclient` | approved |
+| [0020](0020-library-declares-the-interfaces-of-its-dependencies.md) | Бібліотека сама оголошує інтерфейси своїх залежностей, а реалізації передає сервіс | approved |

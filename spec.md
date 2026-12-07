@@ -18,8 +18,9 @@ RepoNotifier стежить за релізами публічних репоз�
 | `tracking` | знає останній реліз кожного репозиторію й виявляє новий | `tracker_db` | єдиний звертається до GitHub; навантаження залежить від кількості репозиторіїв |
 | `notification` | надсилає листи за командами з черги | немає | листи йдуть сплесками; повільна пошта не має затримувати решту |
 | `shared` | контракти повідомлень, логер, `/health` і `/version` | немає | контракт існує в одному примірнику для видавця й споживача |
+| `libs/githubclient` | виклики GitHub: повтори, circuit breaker, політика кешу | немає | найдовший шлях системи; змінюється з інших причин, ніж сценарій; ресурси отримує через DI |
 
-Рішення: [ADR-0001](docs/adr/0001-split-into-three-services.md) (три сервіси), [ADR-0003](docs/adr/0003-go-workspace-with-a-module-per-service.md) (модуль на сервіс).
+Рішення: [ADR-0001](docs/adr/0001-split-into-three-services.md) (три сервіси), [ADR-0003](docs/adr/0003-go-workspace-with-a-module-per-service.md) (модуль на сервіс), [ADR-0019](docs/adr/0019-github-client-extracted-into-a-separate-module.md) (бібліотека клієнта GitHub), [ADR-0020](docs/adr/0020-library-declares-the-interfaces-of-its-dependencies.md) (її залежності).
 
 ## 3. Взаємодія
 
@@ -72,9 +73,10 @@ RepoNotifier стежить за релізами публічних репоз�
 | NFR-22 | Прогін навантаження відтворюваний і прив'язаний до коміту | `make load` пише `reports/load/<sha>/`: SHA з `/version`, середовище, частоти сценаріїв L1…L5, p50/p95/p99 кожного сценарію в 5 повторах, медіана й розкид |
 | NFR-23 | Де витрачається час під навантаженням, видно з профілів | `make profile` пише профілі CPU, wall-clock, heap, block обох сервісів, `pg_stat_statements` і `EXPLAIN (ANALYZE, BUFFERS)` запитів API |
 | NFR-24 | Профайлер недоступний ззовні | без `PPROF_ADDR` сервер профайлера не стартує; `GET /debug/pprof/` на публічному порту — `404`; на стейджі `PPROF_ADDR` не задано |
+| NFR-25 | Бібліотека клієнта GitHub не знає реалізацій своїх залежностей | `go list -m all` у `libs/githubclient` без `go-redis`, `pgx` і модулів репозиторію; `make arch` |
 | NFR-26 | Веб-сторінка швидка й доступна | `make lighthouse`, мобільний пресет, медіана 3 прогонів: Performance ≥ 90, Accessibility ≥ 90, LCP ≤ 2,5 с, CLS ≤ 0,1, TBT ≤ 200 мс |
 
-Зараз перевіряються FR-1, FR-2, FR-4, FR-7 (відповідь і видалення підписки), FR-8, NFR-1 (атомарність запису в `outbox_messages`), NFR-4, NFR-5, NFR-6, NFR-7, NFR-8 (між `subscription` і `tracking`), NFR-9. Критерії FR-3, FR-5, FR-6, NFR-2, NFR-3 і частину NFR-1 про публікацію відкладено: вони потребують брокера, `notification` і ретранслятора. NFR-10…NFR-14 перевіряються автоматично в CI ([ADR-0009](docs/adr/0009-behavior-tests-mutation-and-e2e.md)); `make mutation` лише створює звіт і не має порога. NFR-15…NFR-21 описують доставку ([delivery.md](docs/spec/delivery.md)); NFR-16 і NFR-20 перевіряються автоматично, решта — налаштуваннями GitHub і перевірками на стейджі, зафіксованими в аудиті. FR-9 перевіряє `make e2e-web` поза CI, бо потребує браузера. NFR-22, NFR-23 і NFR-26 перевіряються вручну цілями `make` поза CI, бо потребують токена GitHub, браузера й довгого прогону ([performance.md](docs/spec/performance.md)); NFR-24 — тестами.
+Зараз перевіряються FR-1, FR-2, FR-4, FR-7 (відповідь і видалення підписки), FR-8, NFR-1 (атомарність запису в `outbox_messages`), NFR-4, NFR-5, NFR-6, NFR-7, NFR-8 (між `subscription` і `tracking`), NFR-9. Критерії FR-3, FR-5, FR-6, NFR-2, NFR-3 і частину NFR-1 про публікацію відкладено: вони потребують брокера, `notification` і ретранслятора. NFR-10…NFR-14 перевіряються автоматично в CI ([ADR-0009](docs/adr/0009-behavior-tests-mutation-and-e2e.md)); `make mutation` лише створює звіт і не має порога. NFR-15…NFR-21 описують доставку ([delivery.md](docs/spec/delivery.md)); NFR-16 і NFR-20 перевіряються автоматично, решта — налаштуваннями GitHub і перевірками на стейджі, зафіксованими в аудиті. FR-9 перевіряє `make e2e-web` поза CI, бо потребує браузера. NFR-22, NFR-23 і NFR-26 перевіряються вручну цілями `make` поза CI, бо потребують токена GitHub, браузера й довгого прогону ([performance.md](docs/spec/performance.md)); NFR-24 і NFR-25 — тестами й `make arch`.
 
 ## 5. Деталі
 
