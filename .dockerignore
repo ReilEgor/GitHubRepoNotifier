@@ -3,6 +3,7 @@
 !go.work
 !go.work.sum
 !shared/
+!libs/
 !services/
 **/*_test.go
 **/testdata/

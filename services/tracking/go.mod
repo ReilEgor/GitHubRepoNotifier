@@ -9,15 +9,17 @@ require (
 	github.com/google/wire v0.7.0
 	github.com/jackc/pgx/v5 v5.11.0
 	github.com/redis/go-redis/v9 v9.17.3
-	github.com/sony/gobreaker/v2 v2.4.0
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.84.0
 )
+
+require github.com/sony/gobreaker/v2 v2.4.0 // indirect
 
 require (
 	dario.cat/mergo v1.0.2 // indirect
 	github.com/Azure/go-ansiterm v0.0.0-20250102033503-faa5f7b0171c // indirect
 	github.com/Microsoft/go-winio v0.6.2 // indirect
+	github.com/ReilEgor/GitHubRepoNotifier/libs/githubclient v0.0.0
 	github.com/cenkalti/backoff/v4 v4.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/containerd/errdefs v1.0.0 // indirect
@@ -83,3 +85,5 @@ require (
 )
 
 replace github.com/ReilEgor/GitHubRepoNotifier/shared => ../../shared
+
+replace github.com/ReilEgor/GitHubRepoNotifier/libs/githubclient => ../../libs/githubclient

@@ -32,13 +32,13 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
-MODULES="shared services/subscription services/tracking services/notification"
+MODULES="shared libs/githubclient services/subscription services/tracking services/notification"
 INTEGRATION_MODULES="shared services/subscription services/tracking"
 SERVICES="subscription tracking notification"
 BUILDINFO=github.com/ReilEgor/GitHubRepoNotifier/shared/buildinfo
 BIN=bin
 
-COVER_MODULES=${COVER_MODULES:-$INTEGRATION_MODULES}
+COVER_MODULES=${COVER_MODULES:-"$INTEGRATION_MODULES libs/githubclient"}
 COVER_MIN=${COVER_MIN:-0}
 # Modules that must reach COVER_MIN; the others are only reported.
 COVER_GATED=${COVER_GATED:-$COVER_MODULES}
@@ -46,7 +46,7 @@ COVER_DIR=reports/coverage
 
 # Packages whose logic matters most; each entry is module:package[:excluded-files-regexp]. gremlins walks into
 # subdirectories, so a package whose subpackage has its own entry excludes it.
-MUTATION_TARGETS=${MUTATION_TARGETS:-"services/subscription:./internal/infrastructure/ratelimit services/subscription:./internal/usecase services/subscription:./internal/transport/http:middleware services/subscription:./internal/transport/http/middleware services/tracking:./internal/usecase services/tracking:./internal/transport/grpc services/tracking:./internal/infrastructure/clients/github"}
+MUTATION_TARGETS=${MUTATION_TARGETS:-"services/subscription:./internal/infrastructure/ratelimit services/subscription:./internal/usecase services/subscription:./internal/transport/http:middleware services/subscription:./internal/transport/http/middleware services/tracking:./internal/usecase services/tracking:./internal/transport/grpc libs/githubclient:."}
 MUTATION_DIR=reports/mutation
 # One worker and a long timeout: on a loaded machine (and always on Windows) parallel mutants time out, which gremlins reports as a lost mutant.
 MUTATION_WORKERS=${MUTATION_WORKERS:-1}
@@ -110,11 +110,26 @@ cmd_lint() {
 	done
 }
 
+# Modules a library must not reach, even indirectly (NFR-25, ADR-0020): storage drivers and this repository.
+LIBRARY_FORBIDDEN='github.com/redis/go-redis|github.com/jackc/pgx|github.com/ReilEgor/GitHubRepoNotifier/(shared|services)'
+
 cmd_arch() {
 	need go-arch-lint
 	for m in $MODULES; do
 		step "layer boundaries $m"
 		go-arch-lint check --project-path "./$m"
+	done
+	# go-arch-lint sees the imports of the library; go list sees its whole module graph, the test dependencies included.
+	for m in libs/*/; do
+		m=${m%/}
+		step "dependencies of $m"
+		found=$(cd "$m" && GOWORK=off go list -m all | grep -E "$LIBRARY_FORBIDDEN" || true)
+		if [ -n "$found" ]; then
+			echo "error: $m depends on modules a library must not know:" >&2
+			echo "$found" >&2
+			exit 1
+		fi
+		echo "no storage driver and no module of this repository"
 	done
 }
 
@@ -436,7 +451,7 @@ cmd_mutation() {
 # Commit message format from standards/git-workflow.md: <type>[(<scope>)]: <description>, the description up to 72
 # characters. Only the form is checked; lower case, imperative mood and the meaning are left to the reviewer.
 COMMIT_TYPES="feat|fix|refactor|test|docs|chore|ci"
-COMMIT_SCOPES="subscription|tracking|notification|shared|deployments"
+COMMIT_SCOPES="subscription|tracking|notification|shared|libs|deployments"
 COMMIT_DESCRIPTION_MAX=72
 
 # check_subject SUBJECT WHERE: fails when SUBJECT is not in the commit format; WHERE names it in the error.

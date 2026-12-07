@@ -149,7 +149,7 @@ ER-схеми — у [docs/spec/data.md](docs/spec/data.md), оновлення 
 
 | Призначення | Вибір |
 |---|---|
-| Мова | Go 1.25, чотири модулі в одному репозиторії (`go.work`) |
+| Мова | Go 1.25, п'ять модулів в одному репозиторії (`go.work`): три сервіси, `shared` і бібліотека `libs/githubclient` |
 | Формат коду | `gofumpt`, `gci`, `golines` через `golangci-lint fmt` |
 | Лінтер і статичний аналіз | `golangci-lint` v2.12.1, конфігурація в `.golangci.yml` |
 | Перевірка меж шарів | `go-arch-lint` v1.15.0, конфігурація в кожному модулі |
@@ -183,6 +183,7 @@ ER-схеми — у [docs/spec/data.md](docs/spec/data.md), оновлення 
 │   ├── tracking/           сканер релізів
 │   └── notification/       відправник листів
 ├── shared/                 спільний код: контракти повідомлень, логер, /health, /readyz і /version, міграції, підкоманди
+├── libs/githubclient/      бібліотека клієнта GitHub: повтори, circuit breaker, кеш; залежності отримує через Deps
 ├── scripts/check.sh        усі перевірки; його викликають Makefile, hooks і CI
 ├── .githooks/              pre-commit, commit-msg і pre-push
 ├── .github/workflows/      CI

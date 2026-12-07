@@ -1,0 +1,14 @@
+ calls | total_ms | mean_ms | max_ms | rows | shared_blks_hit | shared_blks_read |                                                                                                                      query                                                                                                                       
+-------+----------+---------+--------+------+-----------------+------------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+   903 |    522.0 |   0.578 | 16.332 |  903 |            8303 |              727 | SELECT s.id, s.user_id, u.email, s.repository_id, r.full_name, s.token, s.is_confirmed, s.created_at FROM subscriptions s JOIN users u ON u.id = s.user_id JOIN repositories r ON r.id = s.repository_id WHERE s.token = $1
+  1087 |    388.5 |   0.357 |  5.311 | 1087 |           26823 |             1126 | INSERT INTO subscriptions (user_id, repository_id, token, is_confirmed) VALUES ($1, $2, $3, FALSE) ON CONFLICT (user_id, repository_id) DO UPDATE SET token = CASE WHEN subscriptions.is_confirmed THEN subscriptions.token ELSE EXCLUDED.token 
+  1806 |    256.4 |   0.142 |  3.109 | 9020 |           38320 |             3302 | SELECT s.id, u.email, r.full_name, s.is_confirmed, r.last_seen_tag, s.created_at FROM subscriptions s JOIN users u ON u.id = s.user_id JOIN repositories r ON r.id = s.repository_id WHERE u.email = $1 ORDER BY s.created_at DESC, s.id DESC
+  1087 |     98.8 |   0.091 |  5.660 | 1087 |            8307 |                0 | INSERT INTO repositories (full_name, last_seen_tag) VALUES ($1, NULLIF($2, '')) ON CONFLICT (full_name) DO UPDATE SET full_name = EXCLUDED.full_name RETURNING id, full_name
+  1087 |     91.2 |   0.084 |  0.936 | 1087 |           11994 |                0 | INSERT INTO users (email) VALUES ($1) ON CONFLICT (email) DO UPDATE SET email = EXCLUDED.email RETURNING id, email, created_at
+  1990 |     54.5 |   0.027 |  0.917 | 1990 |            8568 |               11 | INSERT INTO outbox_messages (queue, payload) VALUES ($1, $2)
+   542 |     31.8 |   0.059 |  0.345 |  542 |            4549 |               35 | UPDATE subscriptions SET is_confirmed = TRUE WHERE id = $1
+  1087 |     20.6 |   0.019 |  0.203 | 1087 |            4412 |                0 | INSERT INTO subscription_sagas (subscription_id, status, current_step) VALUES ($1, 'STARTED', 'SEND_CONFIRMATION') RETURNING id
+   361 |     14.8 |   0.041 |  0.144 |  361 |            1805 |                0 | DELETE FROM subscriptions WHERE id = $1
+  1990 |      2.1 |   0.001 |  0.056 |    0 |               0 |                0 | begin
+(10 rows)
+

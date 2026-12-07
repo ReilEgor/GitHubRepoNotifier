@@ -1,0 +1,7 @@
+container	peak_cpu_percent	peak_mem_mib
+reponotifier-load-postgres-tracker-1	4.5	45.9
+reponotifier-load-redis-1	8.5	5.1
+reponotifier-load-subscription-1	6.0	16.7
+reponotifier-load-k6-run-c10b4089d029	6.4	45.8
+reponotifier-load-postgres-subscription-1	7.7	437.3
+reponotifier-load-tracking-1	4.9	12.8

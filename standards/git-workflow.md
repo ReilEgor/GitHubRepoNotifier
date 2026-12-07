@@ -35,7 +35,7 @@
 
 Інших типів немає. Скорочення на кшталт `ref` не приймаються.
 
-Область необов'язкова; якщо є, це назва модуля: `subscription`, `tracking`, `notification`, `shared`, `deployments`.
+Область необов'язкова; якщо є, це назва модуля: `subscription`, `tracking`, `notification`, `shared`, `libs`, `deployments`.
 
 Правила для опису:
 

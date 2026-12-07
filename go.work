@@ -1,6 +1,7 @@
 go 1.25.0
 
 use (
+	./libs/githubclient
 	./services/notification
 	./services/subscription
 	./services/tracking

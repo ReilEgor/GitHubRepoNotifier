@@ -4,7 +4,7 @@
 
 ## Компоненти
 
-Система складається з трьох сервісів і спільного модуля. Рішення про поділ — [ADR-0001](../adr/0001-split-into-three-services.md), про розкладку коду — [ADR-0003](../adr/0003-go-workspace-with-a-module-per-service.md).
+Система складається з трьох сервісів, спільного модуля й бібліотеки клієнта GitHub. Рішення про поділ — [ADR-0001](../adr/0001-split-into-three-services.md), про розкладку коду — [ADR-0003](../adr/0003-go-workspace-with-a-module-per-service.md).
 
 ### subscription
 
@@ -23,7 +23,7 @@
 | Відповідальність | Знає, який реліз кожного репозиторію останній, і виявляє появу нового |
 | Володіє даними | `tracker_db`: `repositories`, `subscriptions`, `outbox_messages` |
 | Надає | gRPC `TrackingService`: `GetOrCreateRepository`. Публікує: `SendNotificationCommand`, `TagUpdatedEvent`. `GET /health`, `GET /version` |
-| Потребує | GitHub REST API; споживає `SubscriptionActivatedEvent`, `UnsubscriptionActivatedEvent`; PostgreSQL; RabbitMQ; Redis для кешу відповідей GitHub |
+| Потребує | GitHub REST API через `libs/githubclient`; споживає `SubscriptionActivatedEvent`, `UnsubscriptionActivatedEvent`; PostgreSQL; RabbitMQ; Redis для кешу відповідей GitHub |
 | Чому окремо | Створює постійне навантаження, що залежить від кількості репозиторіїв, а не користувачів, і впирається в ліміт запитів GitHub. Єдиний сервіс, що звертається до GitHub: збій чи обмеження GitHub не зачіпає підтвердження, перегляд і відписку. Нова підписка від нього залежить і відхиляється з `503` (SC-1) |
 
 ### notification
@@ -49,6 +49,18 @@
 | Чому окремо | Контракт повідомлення мають однаково розуміти видавець і споживач, тому він існує в одному примірнику. Бізнес-логіки тут немає: правило, потрібне лише одному сервісу, лишається в цьому сервісі |
 
 Рядок «Надає» перелічує лише пакети, які є в `shared/`. Новий пакет — підключення до бази чи брокера, метрики, згенерований gRPC-код — додається сюди тим самим комітом, що й код, і лише якщо він потрібен щонайменше двом сервісам.
+
+### libs/githubclient
+
+| Поле | Зміст |
+|---|---|
+| Відповідальність | Викликає GitHub REST API: перевірка репозиторію й останній реліз з повторами, circuit breaker і кешем відповідей |
+| Володіє даними | немає |
+| Надає | `New(Config, Deps) (*Client, error)`, `DefaultConfig`; `CheckRepository`, `LatestRelease`; тип `Release`; помилки `ErrNotFound`, `ErrNoRelease`, `ErrRateLimited`, `ErrUnavailable`; інтерфейси залежностей `Doer`, `Cache`. `Config` задає адресу, токен, `User-Agent`, тайм-аут спроби, кількість спроб, паузу й TTL кешу |
+| Потребує | через `Deps`: `Doer` (HTTP-транспорт) і `*slog.Logger` — обов'язкові, без них `New` повертає помилку; `Cache` і `BaseContext` (контекст записів логу, що не належать жодному виклику, як-от зміна стану circuit breaker) — необов'язкові. З репозиторію — нічого |
+| Чому окремо | Найдовший шлях системи і зовнішня залежність з лімітом: політика повторів і кешу змінюється з інших причин, ніж сценарій. Окремий `go.mod` робить межу фізичною ([ADR-0019](../adr/0019-github-client-extracted-into-a-separate-module.md), [ADR-0020](../adr/0020-library-declares-the-interfaces-of-its-dependencies.md)) |
+
+Бібліотека не імпортує ні `shared`, ні реалізацій сховищ: це перевіряють `.go-arch-lint.yml` модуля (дозволений лише `gobreaker`) і `make arch`, який ще й шукає драйвери сховищ і модулі репозиторію в `go list -m all` бібліотеки. `tracking` використовує її через адаптер, що реалізує `service.GitHubClient` і перекладає помилки бібліотеки на доменні; кеш Redis — адаптер `Cache` у `tracking` з тайм-аутом 200 мс на виклик; `BaseContext` у `tracking` дає контекст з ініціатором `system`. Ключі кешу ті самі, що до винесення.
 
 ### Внутрішні шари сервісу
 
@@ -123,6 +135,7 @@ flowchart LR
 | tracking | `services/tracking` | окремий файл конфігурації в корені сервісу |
 | notification | `services/notification` | окремий файл конфігурації в корені сервісу |
 | shared | `shared` | окремий файл конфігурації в корені модуля |
+| libs/githubclient | `libs/githubclient` | окремий файл конфігурації в корені модуля |
 | Контракти gRPC | `api/proto/v1` | — |
 | Контракти повідомлень | `shared/contracts` | `contracts` |
 | Логер і `request_id` | `shared/ctxlog` | `ctxlog` |
@@ -137,7 +150,8 @@ flowchart LR
 | Сага | `services/subscription/internal/saga` | `saga` |
 | Репозиторії | `services/*/internal/repository/postgres` | `repository-impl` |
 | Ретранслятор outbox (відкладено до Завдання 3) | `services/*/internal/infrastructure/outbox` | `infrastructure` |
-| Клієнт GitHub із кешем | `services/tracking/internal/infrastructure/clients/github` | `infrastructure` |
+| Адаптер клієнта GitHub | `services/tracking/internal/infrastructure/clients/github` | `infrastructure` |
+| Кеш відповідей GitHub у Redis | `services/tracking/internal/infrastructure/cache` | `infrastructure` |
 | Клієнт SMTP | `services/notification/internal/infrastructure/clients/email` | `infrastructure` |
 | Клієнт gRPC до `tracking` | `services/subscription/internal/infrastructure/adapter` | `infrastructure` |
 | REST | `services/subscription/internal/transport/http` | `transport` |

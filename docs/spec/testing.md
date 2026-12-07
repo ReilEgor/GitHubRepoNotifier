@@ -31,7 +31,7 @@
 - Один профіль на модуль із `-coverpkg=./...`: пакет покритий, якщо його виконує будь-який тест, а не лише власні.
 - Не рахуються: генерований код, `cmd/`, допоміжні пакети тестів (`pgtest`, `redistest`).
 - Звіт — таблиця «пакет → % операторів» і підсумок модуля; профілі лежать у `reports/coverage/`.
-- Поріг задається `COVER_MIN`; модулі, що його мають досягати, — `COVER_GATED`. У CI: `COVER_MIN=80`, `COVER_GATED="services/subscription services/tracking"`. `shared` вимірюється без порога.
+- Поріг задається `COVER_MIN`; модулі, що його мають досягати, — `COVER_GATED`. У CI: `COVER_MIN=80`, `COVER_GATED="services/subscription services/tracking libs/githubclient"`. `shared` вимірюється без порога.
 - Покриття гілок Go не вимірює. Гілки перевіряють мутації (`CONDITIONALS_*`, `INVERT_LOGICAL`).
 
 ## Мутації
@@ -40,7 +40,7 @@
 |---|---|
 | Інструмент | `gremlins` `v0.6.0` |
 | Мутатори | типові (`CONDITIONALS_BOUNDARY`, `CONDITIONALS_NEGATION`, `ARITHMETIC_BASE`, `INCREMENT_DECREMENT`, `INVERT_NEGATIVES`) і додані `INVERT_LOGICAL`, `INVERT_LOOPCTRL`, `INVERT_ASSIGNMENTS` |
-| Цілі | `subscription`: `infrastructure/ratelimit`, `usecase`, `transport/http`, `transport/http/middleware`; `tracking`: `usecase`, `transport/grpc`, `infrastructure/clients/github` |
+| Цілі | `subscription`: `infrastructure/ratelimit`, `usecase`, `transport/http`, `transport/http/middleware`; `tracking`: `usecase`, `transport/grpc`; `libs/githubclient` |
 | Запуск | один воркер, `--timeout-coefficient 20`, без `-i` (інтеграційні тести в мутації не входять) |
 | Звіти | `reports/mutation/*.json`, артефакт job `mutation` |
 | Поріг | `MUTATION_MIN_EFFICACY` за замовчуванням `0`: лише звіт, прогін не падає |
@@ -77,6 +77,7 @@
 | NFR-12 | `make e2e` у job `e2e` |
 | NFR-13 | `ratelimit_test.go`, `router_test.go`, інтеграційні `subscription` (рахунок на викликача, відновлення після вікна, fail-open), `e2e/tests/ratelimit.spec.ts` |
 | NFR-14 | `make unit`, `make test-integration`, `make smoke` у CI |
+| NFR-25 | `make arch`: `.go-arch-lint.yml` бібліотеки і перевірка `go list -m all`; модульні тести бібліотеки з `httptest` і кешем у пам'яті, `New` без `Doer` чи `Logger`; тест адаптера `tracking` перекладає кожну помилку бібліотеки |
 
 ## Обмежувач частоти
 
