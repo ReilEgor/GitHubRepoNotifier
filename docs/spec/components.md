@@ -56,11 +56,12 @@
 |---|---|
 | Відповідальність | Викликає GitHub REST API: перевірка репозиторію й останній реліз з повторами, circuit breaker і кешем відповідей |
 | Володіє даними | немає |
-| Надає | `New(Config, Deps) (*Client, error)`; `CheckRepository`, `LatestRelease`; тип `Release`; помилки `ErrNotFound`, `ErrNoRelease`, `ErrRateLimited`, `ErrUnavailable`; інтерфейси залежностей `Doer`, `Cache` |
-| Потребує | через `Deps`: `Doer` (HTTP-транспорт), `Cache` (необов'язковий), `*slog.Logger`. З репозиторію — нічого |
+| Надає | `New(Config, Deps) (*Client, error)`, `DefaultConfig`; `CheckRepository`, `LatestRelease`; тип `Release`; помилки `ErrNotFound`, `ErrNoRelease`, `ErrRateLimited`, `ErrUnavailable`; інтерфейси залежностей `Doer`, `Cache`. `Config` задає адресу, токен, `User-Agent`, тайм-аут спроби, кількість спроб, паузу й TTL кешу |
+| Потребує | через `Deps`: `Doer` (HTTP-транспорт) і `*slog.Logger` — обов'язкові, без них `New` повертає помилку; `Cache` і `BaseContext` (контекст записів логу, що не належать жодному виклику, як-от зміна стану circuit breaker) — необов'язкові. З репозиторію — нічого |
 | Чому окремо | Найдовший шлях системи і зовнішня залежність з лімітом: політика повторів і кешу змінюється з інших причин, ніж сценарій. Окремий `go.mod` робить межу фізичною ([ADR-0019](../adr/0019-github-client-extracted-into-a-separate-module.md), [ADR-0020](../adr/0020-library-declares-the-interfaces-of-its-dependencies.md)) |
 
-Бібліотека не імпортує ні `shared`, ні реалізацій сховищ. `tracking` використовує її через адаптер, що реалізує `service.GitHubClient` і перекладає помилки бібліотеки на доменні; кеш Redis — адаптер `Cache` у `tracking`.
+Бібліотека не імпортує ні `shared`, ні реалізацій сховищ: це перевіряють `.go-arch-lint.yml` модуля (дозволений лише `gobreaker`) і `make arch`, який ще й шукає драйвери сховищ і модулі репозиторію в `go list -m all` бібліотеки. `tracking` використовує її через адаптер, що реалізує `service.GitHubClient` і перекладає помилки бібліотеки на доменні; кеш Redis — адаптер `Cache` у `tracking` з тайм-аутом 200 мс на виклик; `BaseContext` у `tracking` дає контекст з ініціатором `system`. Ключі кешу ті самі, що до винесення.
+
 ### Внутрішні шари сервісу
 
 Усі сервіси мають однакову будову. Залежності спрямовані лише до `domain`.

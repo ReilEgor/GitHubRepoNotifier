@@ -58,7 +58,7 @@ RepoNotifier стежить за релізами публічних репоз�
 | NFR-7 | Залежності між шарами спрямовані до `domain` | `make arch` |
 | NFR-8 | Запит простежується крізь сервіси | один `request_id` у логах усіх сервісів, що обробляли запит |
 | NFR-9 | Сервіс запускається й повідомляє, з якого коміту зібраний | `make smoke`: `/health` дає `200`, `/version` дорівнює `git rev-parse HEAD` |
-| NFR-10 | Покриття операторів `subscription` і `tracking` не нижче 80% | `COVER_MIN=80 COVER_GATED="services/subscription services/tracking" make cover` завершується з кодом `0` |
+| NFR-10 | Покриття операторів `subscription`, `tracking` і `libs/githubclient` не нижче 80% | `COVER_MIN=80 COVER_GATED="services/subscription services/tracking libs/githubclient" make cover` завершується з кодом `0` |
 | NFR-11 | Якість модульних тестів критичних пакетів виміряна мутаціями | `make mutation` створює JSON-звіт у `reports/mutation/` для кожного з 7 пакетів |
 | NFR-12 | Уся система перевіряється через публічне API з асертами | `make e2e` проходить; тести читають стан баз і кількість звернень до фейкового GitHub |
 | NFR-13 | Обмежувач частоти не лишає ключа без TTL і не затримує запит довше за 200 мс, коли Redis завис | `make unit` і `make test-integration` проходять; `429` на запит понад ліміт, `200` після вікна |
