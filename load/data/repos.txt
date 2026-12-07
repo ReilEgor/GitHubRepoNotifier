@@ -58,7 +58,7 @@ Leonxlnx/taste-skill
 earendil-works/pi
 TauricResearch/TradingAgents
 JuliusBrussee/caveman
-debpalash/VoiceStudio
+cli/cli
 electron/electron
 nodejs/node
 addyosmani/agent-skills
