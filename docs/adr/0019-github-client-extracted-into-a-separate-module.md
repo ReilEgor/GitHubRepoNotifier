@@ -50,8 +50,7 @@
 
 ## Підтвердження
 
-- `go list -m all` у `libs/githubclient` не містить `go-redis`, `pgx` і модулів `GitHubRepoNotifier`.
-- `make arch` проходить з конфігурацією модуля.
+- `make arch` проходить з конфігурацією модуля; він також виконує `go list -m all` у `libs/githubclient` і падає, якщо там є `go-redis`, `pgx` чи модулі `GitHubRepoNotifier`.
 - Інтеграційні тести `tracking` проти фейкового GitHub проходять без змін: поведінка `GetOrCreateRepository` та сама.
 - Повторний `make load` після винесення: p95 і p99 кожного сценарію в межах розкиду базової лінії або кращі.
 

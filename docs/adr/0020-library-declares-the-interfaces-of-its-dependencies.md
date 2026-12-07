@@ -29,8 +29,8 @@
 
 Обрано **інтерфейси, оголошені бібліотекою, і реалізації в сервісі**, тому що:
 
-- (1) у модулі є `Doer` (`Do(*http.Request) (*http.Response, error)`) і `Cache` (`Get`, `Set` з TTL); їх задовольняють `*http.Client` зі стандартної бібліотеки й адаптер Redis у `tracking/internal/infrastructure/cache`. Бібліотека імпортує лише стандартну бібліотеку й `gobreaker`;
-- (2) публічний контракт — `New(Config, Deps) (*Client, error)`, методи `CheckRepository` і `LatestRelease`, тип `Release` і помилки `ErrNotFound`, `ErrNoRelease`, `ErrRateLimited`, `ErrUnavailable`. Доменні типи `tracking` у бібліотеку не потрапляють: адаптер у `tracking/internal/infrastructure/clients/github` реалізує `service.GitHubClient` і перекладає помилки;
+- (1) у модулі є `Doer` (`Do(*http.Request) (*http.Response, error)`) і `Cache` (`Get`, `Set` з TTL); їх задовольняють `*http.Client` зі стандартної бібліотеки й адаптер Redis у `tracking/internal/infrastructure/cache`. У зібраному коді бібліотека імпортує лише стандартну бібліотеку й `gobreaker`; `testify` у її `go.mod` потрібен тільки тестам і в зібраний код не потрапляє;
+- (2) публічний контракт — `New(Config, Deps) (*Client, error)`, `DefaultConfig()` з робочими налаштуваннями (нульове поле `Config` бере значення звідти), методи `CheckRepository` і `LatestRelease`, тип `Release` і помилки `ErrNotFound`, `ErrNoRelease`, `ErrRateLimited`, `ErrUnavailable`. Доменні типи `tracking` у бібліотеку не потрапляють: адаптер у `tracking/internal/infrastructure/clients/github` реалізує `service.GitHubClient` і перекладає помилки;
 - (3) `New` повертає помилку, якщо `Doer` чи `Logger` не передано; `Cache` необов'язковий: без нього кожен виклик іде в GitHub, і це явне налаштування, а не випадковість;
 - (4) у тестах `Doer` — це `httptest.Server`, а `Cache` — мапа в пам'яті;
 - (5) `wire` у `cmd/tracking` створює адаптер Redis, `http.Client`, логер і передає їх у `New`; бібліотека про `wire` не знає.
@@ -48,8 +48,7 @@
 
 ## Підтвердження
 
-- `.go-arch-lint.yml` модуля: `depOnAnyVendor: false`, дозволений лише `gobreaker`; `make arch`.
-- `go list -m all` у `libs/githubclient` не містить `go-redis`, `pgx` і модулів `GitHubRepoNotifier`.
+- `.go-arch-lint.yml` модуля: `depOnAnyVendor: false`, дозволений лише `gobreaker`; `make arch` перевіряє імпорти, а також виконує `go list -m all` для кожного модуля в `libs/` і падає, якщо в графі є `go-redis`, `pgx` чи модулі `GitHubRepoNotifier` (зокрема через тестові залежності).
 - Тест: `New` без `Doer` чи `Logger` повертає помилку.
 - Тест адаптера в `tracking`: кожна помилка бібліотеки перекладається на свою доменну помилку.
 
