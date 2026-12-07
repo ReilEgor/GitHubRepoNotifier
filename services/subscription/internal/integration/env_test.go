@@ -108,6 +108,7 @@ func newEnvLimited(t *testing.T, res resolver, seed bool, limiter middleware.Lim
 		apiKey,
 		nil,
 		http.NotFoundHandler(),
+		nil,
 	)
 	require.NoError(t, err)
 	return env{pool: pool, uc: uc, router: router, queries: counter}

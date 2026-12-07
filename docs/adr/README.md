@@ -13,3 +13,12 @@
 | [0007](0007-transaction-boundary-through-transactor.md) | Сценарій оголошує межу транзакції через Transactor | accepted |
 | [0008](0008-environment-and-integration-tests.md) | Три рівні перевірок: швидкі, інтеграційні й smoke із Docker Compose | accepted |
 | [0009](0009-behavior-tests-mutation-and-e2e.md) | Тести перевіряють поведінку; якість міряють покриттям і мутаціями; E2E на Playwright | accepted |
+| [0010](0010-host-staging-on-a-hetzner-cloud-vps.md) | Стейдж працює на власному VPS у Hetzner Cloud | approved |
+| [0011](0011-staging-pulls-new-images-from-ghcr.md) | Сервер стейджу сам забирає нові образи з GHCR | approved |
+| [0012](0012-blue-green-switch-through-traefik-health-checks.md) | Трафік на нову версію перемикає Traefik за перевіркою готовності | approved |
+| [0013](0013-migrations-run-from-the-service-image-on-start.md) | Міграції застосовує образ сервісу під час старту | approved |
+| [0014](0014-migrations-split-into-blocking-and-background.md) | Міграції поділено на блокуючі структурні й фонові для індексів і даних | approved |
+| [0015](0015-commit-messages-checked-in-check-script.md) | Формат повідомлень комітів перевіряє `scripts/check.sh` | approved |
+| [0016](0016-web-page-served-by-subscription-from-embedded-static.md) | Веб-сторінку віддає subscription як статику, зібрану з TypeScript і вшиту в бінарник | approved |
+| [0017](0017-load-runs-with-k6-against-local-compose.md) | Навантаження відтворює k6 проти локального Docker Compose з фіксованими ресурсами й реальним GitHub | approved |
+| [0018](0018-profiler-on-a-separate-internal-port.md) | Профайлер працює на окремому внутрішньому порту й за замовчуванням вимкнений | approved |

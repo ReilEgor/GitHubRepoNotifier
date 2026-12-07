@@ -39,7 +39,7 @@ func TestNewRouter_trustedProxies(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := &keyRecorder{}
-			router, err := httptransport.NewRouter(nil, rec, apiKey, tt.proxies, http.NotFoundHandler())
+			router, err := httptransport.NewRouter(nil, rec, apiKey, tt.proxies, http.NotFoundHandler(), nil)
 			require.NoError(t, err)
 			req := httptest.NewRequestWithContext(
 				context.Background(), http.MethodGet, "/api/v1/confirm/x", http.NoBody,
@@ -55,7 +55,14 @@ func TestNewRouter_trustedProxies(t *testing.T) {
 	}
 
 	t.Run("error - invalid proxy address", func(t *testing.T) {
-		_, err := httptransport.NewRouter(nil, &keyRecorder{}, apiKey, []string{"not-an-ip"}, http.NotFoundHandler())
+		_, err := httptransport.NewRouter(
+			nil,
+			&keyRecorder{},
+			apiKey,
+			[]string{"not-an-ip"},
+			http.NotFoundHandler(),
+			nil,
+		)
 
 		require.Error(t, err)
 	})

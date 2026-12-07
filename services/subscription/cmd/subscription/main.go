@@ -14,6 +14,7 @@ import (
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/ctxlog"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/command"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/httpserver"
+	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/pprof"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/probe"
 	"github.com/ReilEgor/GitHubRepoNotifier/shared/infrastructure/storage/postgres/migration"
 	"github.com/caarlos0/env/v11"
@@ -60,7 +61,7 @@ func migrate(ctx context.Context, seq migration.Sequence) error {
 	return nil
 }
 
-// serve runs the HTTP server until ctx is canceled.
+// serve runs the HTTP server and the profiler, if enabled, until ctx is canceled or one of them fails.
 func serve(ctx context.Context) error {
 	cfg, err := env.ParseAs[Config]()
 	if err != nil {
@@ -79,8 +80,12 @@ func serve(ctx context.Context) error {
 		slog.String("version", buildinfo.Commit),
 	)
 
-	if err := httpserver.Run(ctx, addr, app.Handler); err != nil {
-		return fmt.Errorf("run http server: %w", err)
+	err = command.Parallel(ctx,
+		func(ctx context.Context) error { return httpserver.Run(ctx, addr, app.Handler) },
+		func(ctx context.Context) error { return pprof.Run(ctx, cfg.PprofAddr, app.Vars) },
+	)
+	if err != nil {
+		return fmt.Errorf("serve: %w", err)
 	}
 	return nil
 }

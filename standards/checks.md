@@ -14,7 +14,7 @@
 | 4 | Модульні тести з детектором гонок, без Docker | `go test -race` | `unit` | | ✔ | ✔ |
 | 5 | Усі сервіси збираються | `go build` | `build` | | ✔ | ✔ |
 | 6 | Інтеграційні тести на справжньому PostgreSQL | `go test -tags integration` + Testcontainers | `test-integration` | | | ✔ |
-| 7 | Згенерований код (protobuf, wire) актуальний | `buf generate`, `wire`, `git status` | `generate-check` | | | ✔ |
+| 7 | Згенерований код (protobuf, wire, JavaScript веб-сторінки) актуальний | `buf generate`, `wire`, `tsc`, `git status` | `generate-check` | | | ✔ |
 | 8 | Smoke-тест на Docker Compose | `scripts/check.sh smoke` | `smoke` | | | ✔ |
 | 9 | Повідомлення коміту за [git-workflow.md](git-workflow.md); у CI — кожен коміт PR і заголовок PR | `scripts/check.sh commit-msg` / `commits` | — | ✔ | | ✔ |
 | 10 | Docker-образ кожного сервісу збирається (без push) | `docker build` з `Dockerfile` у корені | `images` | | | ✔ |
@@ -69,6 +69,9 @@ Hooks лежать у репозиторії, тож їхні зміни про�
 | `buf` | v1.71.0 | `Makefile`, CI |
 | `protoc-gen-go` | v1.36.11 | `Makefile`, CI |
 | `protoc-gen-go-grpc` | v1.6.1 | `Makefile`, CI |
+| TypeScript (веб-сторінка) | 7.0.2 | `services/subscription/static/package-lock.json` |
+| k6 | 2.4.0 | `load/compose.load.yaml` |
+| Lighthouse | 13.7.0 | `scripts/check.sh` |
 
 ## Що робити, коли перевірка падає
 

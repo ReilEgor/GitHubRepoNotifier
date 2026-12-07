@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Підписка на нові релізи публічних репозиторіїв GitHub і перегляд своїх підписок.">
+  <title>RepoNotifier</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="modulepreload" href="/static/api.js">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <main>
+    <h1>RepoNotifier</h1>
+    <p class="lead">Лист на пошту, щойно в публічному репозиторії GitHub виходить новий реліз.</p>
+
+    <section aria-labelledby="key-title">
+      <h2 id="key-title">Ключ API</h2>
+      <form id="key-form" autocomplete="off">
+        <div class="field">
+          <label for="key-input">Ключ</label>
+          <input id="key-input" name="key" type="password" required spellcheck="false">
+        </div>
+        <div class="actions">
+          <button type="submit">Зберегти ключ</button>
+          <button type="button" id="key-forget" class="secondary" hidden>Забути ключ</button>
+        </div>
+        <p id="key-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="subscribe-title">
+      <h2 id="subscribe-title">Підписка</h2>
+      <form id="subscribe-form">
+        <fieldset id="subscribe-fields" disabled>
+          <legend class="visually-hidden">Підписка на репозиторій</legend>
+          <div class="field">
+            <label for="subscribe-email">Пошта</label>
+            <input id="subscribe-email" name="email" type="email" autocomplete="email" required
+                   aria-describedby="subscribe-email-error">
+            <p id="subscribe-email-error" class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="subscribe-repository">Репозиторій <span class="hint">(власник/назва)</span></label>
+            <input id="subscribe-repository" name="repository" type="text" required spellcheck="false"
+                   placeholder="golang/go" aria-describedby="subscribe-repository-error">
+            <p id="subscribe-repository-error" class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="actions">
+            <button type="submit">Підписатися</button>
+          </div>
+        </fieldset>
+        <p id="subscribe-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="list-title">
+      <h2 id="list-title">Мої підписки</h2>
+      <form id="list-form">
+        <fieldset id="list-fields" disabled>
+          <legend class="visually-hidden">Перегляд підписок</legend>
+          <div class="field">
+            <label for="list-email">Пошта</label>
+            <input id="list-email" name="email" type="email" autocomplete="email" required
+                   aria-describedby="list-email-error">
+            <p id="list-email-error" class="field-error" aria-live="polite"></p>
+          </div>
+          <div class="actions">
+            <button type="submit">Показати</button>
+          </div>
+        </fieldset>
+        <p id="list-status" class="status" role="status" aria-live="polite"></p>
+      </form>
+      <div class="table-wrap">
+        <table id="list-table" hidden>
+          <caption class="visually-hidden">Підписки на релізи</caption>
+          <thead>
+            <tr>
+              <th scope="col">Репозиторій</th>
+              <th scope="col">Підтверджено</th>
+              <th scope="col">Останній тег</th>
+              <th scope="col">Дата підписки</th>
+            </tr>
+          </thead>
+          <tbody id="list-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

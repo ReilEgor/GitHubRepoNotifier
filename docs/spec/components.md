@@ -12,7 +12,7 @@
 |---|---|
 | Відповідальність | Керує користувачами та підписками від запиту до підтвердження чи відписки |
 | Володіє даними | `subscription_db`: `users`, `repositories`, `subscriptions`, `subscription_sagas`, `outbox_messages` |
-| Надає | REST: `POST /api/v1/subscribe`, `GET /api/v1/subscriptions`, `GET /api/v1/confirm/:token`, `GET /api/v1/unsubscribe/:token`, `GET /health`, `GET /version`, веб-сторінка `/`. gRPC `SubscriptionService`: `Subscribe`, `Unsubscribe`, `ListSubscriptions`. Публікує: `SendConfirmationCommand`, `SubscriptionActivatedEvent`, `UnsubscriptionActivatedEvent` |
+| Надає | REST: `POST /api/v1/subscribe`, `GET /api/v1/subscriptions`, `GET /api/v1/confirm/:token`, `GET /api/v1/unsubscribe/:token`, `GET /health`, `GET /version`, веб-сторінка `/` і `/static/*` ([web.md](web.md)); профайлер на `PPROF_ADDR`, якщо задано. gRPC `SubscriptionService`: `Subscribe`, `Unsubscribe`, `ListSubscriptions`. Публікує: `SendConfirmationCommand`, `SubscriptionActivatedEvent`, `UnsubscriptionActivatedEvent` |
 | Потребує | gRPC `TrackingService.GetOrCreateRepository`; споживає `ConfirmationResultEvent`, `TagUpdatedEvent`; PostgreSQL; RabbitMQ; Redis для обмеження частоти запитів |
 | Чому окремо | Єдиний сервіс, що приймає запити від людей. Навантаження мале й нерівномірне, а вимога одна — швидко відповісти. Він не має зупинятися, коли GitHub або пошта недоступні |
 
@@ -44,7 +44,7 @@
 |---|---|
 | Відповідальність | Код, однаковий для всіх сервісів |
 | Володіє даними | немає |
-| Надає | `contracts` — структури повідомлень і назви черг; `ctxlog` — логер і `request_id` у контексті; `config` — читання змінних середовища; `buildinfo` — хеш коміту, вшитий під час збірки; `domain/model` — запис outbox; `infrastructure/probe` — обробник `/health` і `/version`; `infrastructure/httpserver` — HTTP-сервер із коректною зупинкою |
+| Надає | `contracts` — структури повідомлень і назви черг; `ctxlog` — логер і `request_id` у контексті; `config` — читання змінних середовища; `buildinfo` — хеш коміту, вшитий під час збірки; `domain/model` — запис outbox; `infrastructure/probe` — обробник `/health` і `/version`; `infrastructure/httpserver` — HTTP-сервер із коректною зупинкою; `infrastructure/pprof` — сервер профайлера на `PPROF_ADDR` ([ADR-0018](../adr/0018-profiler-on-a-separate-internal-port.md)) |
 | Потребує | нічого з сервісів |
 | Чому окремо | Контракт повідомлення мають однаково розуміти видавець і споживач, тому він існує в одному примірнику. Бізнес-логіки тут немає: правило, потрібне лише одному сервісу, лишається в цьому сервісі |
 
@@ -145,4 +145,6 @@ flowchart LR
 | Споживачі черг | `services/*/internal/transport/broker/rabbitmq` | `transport` |
 | Точка входу | `services/<сервіс>/cmd/<сервіс>` | `cmd` |
 | Схема бази | `services/subscription/migrations`, `services/tracking/migrations` | — |
-| Веб-сторінка | `services/subscription/static` | — |
+| Веб-сторінка | `services/subscription/static` | `static`; імпортує лише `cmd`, транспорт отримує файли як `fs.FS` |
+| Сервер профайлера | `shared/infrastructure/pprof` | `infrastructure` |
+| Сценарії навантаження й сід | `load/` | — |

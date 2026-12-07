@@ -1,0 +1,11 @@
+{
+  "name": "reponotifier-web",
+  "private": true,
+  "description": "The web page of the subscription service. make generate compiles ts/ into app.js and api.js; nothing here runs in the browser.",
+  "scripts": {
+    "build": "tsc -p ts"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  }
+}

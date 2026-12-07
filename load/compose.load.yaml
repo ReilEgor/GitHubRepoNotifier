@@ -1,0 +1,88 @@
+# The load environment (docs/spec/performance.md, ADR-0017), applied on top of docker-compose.yml:
+#   docker compose -p reponotifier-load --env-file load/.env -f docker-compose.yml -f load/compose.load.yaml ...
+# scripts/check.sh (make load, make profile, make lighthouse) is the only intended caller; it sets COMMIT, PPROF_ADDR,
+# LOAD_REPORT_DIR and the k6 settings. Every container has a fixed CPU and memory limit, so a run measures the same
+# resources every time. Nothing is published beyond 127.0.0.1, and nothing sends email: notification is not started.
+
+x-postgres: &postgres
+  # pg_stat_statements must be loaded at start; otherwise the server keeps the defaults of the stage server.
+  command: ["postgres", "-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track=top"]
+  cpus: 1
+  mem_limit: 1g
+  # The databases are reached through docker compose exec only.
+  ports: !reset []
+
+services:
+  postgres-subscription:
+    <<: *postgres
+
+  postgres-tracker:
+    <<: *postgres
+
+  redis:
+    cpus: 0.5
+    mem_limit: 256m
+    ports: !reset []
+
+  tracking:
+    image: ${IMAGE_PREFIX:-reponotifier}-tracking:${COMMIT:?set by scripts/check.sh}
+    environment:
+      APP_API_KEY: ${APP_API_KEY:?set it in load/.env}
+      DB_URL: postgres://tracker:tracker@postgres-tracker:5432/tracker_db?sslmode=disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # Only tracking gets the token: it is the only service that talks to GitHub. make load and make profile refuse to
+      # start without it; make lighthouse does not reach GitHub.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      # Empty unless make profile runs: block and mutex sampling slow the process down (ADR-0018).
+      PPROF_ADDR: ${PPROF_ADDR:-}
+    ports:
+      - "127.0.0.1:16061:6060"
+    cpus: 1
+    mem_limit: 512m
+    depends_on:
+      postgres-tracker: { condition: service_healthy }
+      redis: { condition: service_healthy }
+
+  subscription:
+    image: ${IMAGE_PREFIX:-reponotifier}-subscription:${COMMIT:?set by scripts/check.sh}
+    environment:
+      APP_API_KEY: ${APP_API_KEY:?set it in load/.env}
+      DB_URL: postgres://subscription:subscription@postgres-subscription:5432/subscription_db?sslmode=disable
+      TRACKING_GRPC_ADDR: tracking:9090
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # The limiter still asks Redis on every request but never answers 429 to the generator, which has one address.
+      RATE_LIMIT: 1000000-S
+      PPROF_ADDR: ${PPROF_ADDR:-}
+    ports:
+      # A host port of its own, like docker-compose.yml: the run never clashes with a system started for development.
+      - "127.0.0.1:${LOAD_HTTP_PORT:-18180}:8080"
+      - "127.0.0.1:16060:6060"
+    cpus: 1
+    mem_limit: 512m
+    depends_on:
+      postgres-subscription: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      tracking: { condition: service_healthy }
+
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: ["k6"]
+    cpus: 1
+    mem_limit: 1g
+    working_dir: /load
+    volumes:
+      - ./load:/load:ro
+      - ${LOAD_REPORT_DIR:-./reports/load/dev}:/reports
+    environment:
+      BASE_URL: http://subscription:8080
+      APP_API_KEY: ${APP_API_KEY:?set it in load/.env}
+      LOAD_PROFILE: ${LOAD_PROFILE:-base}
+      LOAD_RUN: ${LOAD_RUN:-run}
+      LOAD_RATE: ${LOAD_RATE:-20}
+      LOAD_WARMUP_S: ${LOAD_WARMUP_S:-30}
+      LOAD_DURATION_S: ${LOAD_DURATION_S:-180}
+      LOAD_L3_RATE: ${LOAD_L3_RATE:-1}
+    depends_on:
+      subscription: { condition: service_healthy }

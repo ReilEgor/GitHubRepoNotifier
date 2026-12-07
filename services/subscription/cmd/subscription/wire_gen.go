@@ -66,7 +66,7 @@ func initApp(ctx context.Context, cfg Config) (*App, func(), error) {
 		cleanup()
 		return nil, nil, err
 	}
-	app := newApp(engine)
+	app := newApp(engine, pool)
 	return app, func() {
 		cleanup3()
 		cleanup2()

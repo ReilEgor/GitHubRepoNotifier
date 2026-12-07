@@ -34,7 +34,7 @@ func initApp(ctx context.Context, cfg Config) (*App, func(), error) {
 		cleanup()
 		return nil, nil, err
 	}
-	app := newApp(grpcServer, handler)
+	app := newApp(grpcServer, handler, pool)
 	return app, func() {
 		cleanup2()
 		cleanup()

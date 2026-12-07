@@ -44,6 +44,8 @@ components:
   transport-broker:     { in: internal/transport/broker/** }
   cmd:              { in: cmd/** }
   migrations:       { in: migrations }
+  # The web page: embedded files, assembled into the router by cmd (docs/spec/web.md).
+  static:           { in: static }
 
 deps:
   repository-iface:
