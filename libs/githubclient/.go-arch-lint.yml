@@ -1,0 +1,24 @@
+version: 3
+workdir: ./
+
+# NFR-25, ADR-0020: the library knows no implementation of its dependencies. Apart from the standard library it may
+# import only the circuit breaker; Redis, a database driver or a module of this repository cannot appear here.
+allow:
+  depOnAnyVendor: false
+  deepScan: false
+  ignoreNotFoundComponents: false
+
+excludeFiles:
+  - '_test\.go$'
+
+vendors:
+  gobreaker:
+    in:
+      - github.com/sony/gobreaker/v2
+
+components:
+  githubclient: { in: . }
+
+deps:
+  githubclient:
+    canUse: [gobreaker]
