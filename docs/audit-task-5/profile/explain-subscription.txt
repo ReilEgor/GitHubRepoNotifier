@@ -1,0 +1,177 @@
+== RepositoryRepository.GetOrCreate: a known repository (SC-1)
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Insert on repositories  (cost=0.00..0.02 rows=1 width=758) (actual time=0.185..0.186 rows=1 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: repositories_full_name_key
+   Tuples Inserted: 0
+   Conflicting Tuples: 1
+   Buffers: shared hit=26
+   ->  Result  (cost=0.00..0.02 rows=1 width=758) (actual time=0.065..0.065 rows=1 loops=1)
+         Buffers: shared hit=13
+ Planning:
+   Buffers: shared hit=53
+ Planning Time: 0.352 ms
+ Execution Time: 0.282 ms
+(12 rows)
+
+== UserRepository.GetOrCreate: a known user (SC-1)
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Insert on users  (cost=0.00..0.01 rows=1 width=532) (actual time=0.558..0.559 rows=1 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: users_email_key
+   Tuples Inserted: 0
+   Conflicting Tuples: 1
+   Buffers: shared hit=33 read=1 dirtied=3
+   ->  Result  (cost=0.00..0.01 rows=1 width=532) (actual time=0.080..0.080 rows=1 loops=1)
+         Buffers: shared hit=12
+ Planning:
+   Buffers: shared hit=25
+ Planning Time: 0.202 ms
+ Execution Time: 0.595 ms
+(12 rows)
+
+== UserRepository.GetOrCreate: a new user (SC-1)
+                                          QUERY PLAN                                           
+-----------------------------------------------------------------------------------------------
+ Insert on users  (cost=0.00..0.01 rows=1 width=532) (actual time=0.068..0.069 rows=1 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: users_email_key
+   Tuples Inserted: 1
+   Conflicting Tuples: 0
+   Buffers: shared hit=11
+   ->  Result  (cost=0.00..0.01 rows=1 width=532) (actual time=0.004..0.004 rows=1 loops=1)
+         Buffers: shared hit=1
+ Planning Time: 0.040 ms
+ Execution Time: 0.078 ms
+(10 rows)
+
+== SubscriptionRepository.Upsert: a new pair (SC-1)
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Insert on subscriptions  (cost=0.00..0.01 rows=1 width=65) (actual time=0.464..0.465 rows=1 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: subscriptions_user_id_repository_id_key
+   Tuples Inserted: 1
+   Conflicting Tuples: 0
+   Buffers: shared hit=36 read=2 dirtied=2
+   ->  Result  (cost=0.00..0.01 rows=1 width=65) (actual time=0.059..0.059 rows=1 loops=1)
+         Buffers: shared hit=12
+ Planning:
+   Buffers: shared hit=77
+ Planning Time: 0.500 ms
+ Trigger for constraint subscriptions_user_id_fkey: time=0.376 calls=1
+ Trigger for constraint subscriptions_repository_id_fkey: time=0.145 calls=1
+ Execution Time: 1.025 ms
+(14 rows)
+
+== SubscriptionRepository.Upsert: an unconfirmed pair gets a new token (SC-1)
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Insert on subscriptions  (cost=0.00..0.01 rows=1 width=65) (actual time=0.165..0.166 rows=1 loops=1)
+   Conflict Resolution: UPDATE
+   Conflict Arbiter Indexes: subscriptions_user_id_repository_id_key
+   Tuples Inserted: 0
+   Conflicting Tuples: 1
+   Buffers: shared hit=28 read=2 dirtied=2
+   ->  Result  (cost=0.00..0.01 rows=1 width=65) (actual time=0.005..0.005 rows=1 loops=1)
+         Buffers: shared hit=1
+ Planning Time: 0.053 ms
+ Execution Time: 0.179 ms
+(10 rows)
+
+== SagaRepository.Create (SC-1)
+                                                 QUERY PLAN                                                 
+------------------------------------------------------------------------------------------------------------
+ Insert on subscription_sagas  (cost=0.00..0.02 rows=1 width=268) (actual time=0.218..0.219 rows=1 loops=1)
+   Buffers: shared hit=30
+   ->  Result  (cost=0.00..0.02 rows=1 width=268) (actual time=0.104..0.104 rows=1 loops=1)
+         Buffers: shared hit=12
+ Planning Time: 0.031 ms
+ Execution Time: 0.227 ms
+(6 rows)
+
+== OutboxRepository.Insert (SC-1, SC-3, SC-6)
+                                              QUERY PLAN                                               
+-------------------------------------------------------------------------------------------------------
+ Insert on outbox_messages  (cost=0.00..0.01 rows=0 width=0) (actual time=0.324..0.324 rows=0 loops=1)
+   Buffers: shared hit=48 read=1 dirtied=1
+   ->  Result  (cost=0.00..0.01 rows=1 width=658) (actual time=0.091..0.091 rows=1 loops=1)
+         Buffers: shared hit=12
+ Planning Time: 0.040 ms
+ Execution Time: 0.331 ms
+(6 rows)
+
+== SubscriptionRepository.GetByToken (SC-3, SC-6)
+                                                                      QUERY PLAN                                                                      
+------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop  (cost=0.99..25.05 rows=1 width=113) (actual time=0.062..0.063 rows=1 loops=1)
+   Buffers: shared hit=9 read=1
+   ->  Nested Loop  (cost=0.71..16.75 rows=1 width=89) (actual time=0.048..0.049 rows=1 loops=1)
+         Buffers: shared hit=6 read=1
+         ->  Index Scan using subscriptions_token_key on subscriptions s  (cost=0.42..8.44 rows=1 width=70) (actual time=0.038..0.038 rows=1 loops=1)
+               Index Cond: (token = '700882bb-7be0-b318-9533-d70000c37b81'::text)
+               Buffers: shared hit=3 read=1
+         ->  Index Scan using users_pkey on users u  (cost=0.29..8.31 rows=1 width=27) (actual time=0.008..0.008 rows=1 loops=1)
+               Index Cond: (id = s.user_id)
+               Buffers: shared hit=3
+   ->  Index Scan using repositories_pkey on repositories r  (cost=0.28..8.30 rows=1 width=32) (actual time=0.013..0.013 rows=1 loops=1)
+         Index Cond: (id = s.repository_id)
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=183 read=3
+ Planning Time: 1.645 ms
+ Execution Time: 0.095 ms
+(17 rows)
+
+== SubscriptionRepository.Confirm (SC-3)
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Update on subscriptions  (cost=0.42..8.44 rows=0 width=0) (actual time=0.074..0.074 rows=0 loops=1)
+   Buffers: shared hit=30 dirtied=1
+   ->  Index Scan using subscriptions_pkey on subscriptions  (cost=0.42..8.44 rows=1 width=7) (actual time=0.016..0.017 rows=1 loops=1)
+         Index Cond: (id = '21210'::bigint)
+         Buffers: shared hit=6
+ Planning Time: 0.038 ms
+ Execution Time: 0.090 ms
+(7 rows)
+
+== SubscriptionRepository.ListByEmail (SC-5)
+                                                                             QUERY PLAN                                                                             
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=25.54..25.55 rows=5 width=67) (actual time=0.090..0.090 rows=5 loops=1)
+   Sort Key: s.created_at DESC, s.id DESC
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=35
+   ->  Nested Loop  (cost=1.12..25.48 rows=5 width=67) (actual time=0.037..0.045 rows=5 loops=1)
+         Buffers: shared hit=29
+         ->  Nested Loop  (cost=0.84..24.00 rows=5 width=44) (actual time=0.029..0.033 rows=5 loops=1)
+               Buffers: shared hit=14
+               ->  Index Scan using users_email_key on users u  (cost=0.42..8.44 rows=1 width=27) (actual time=0.013..0.014 rows=1 loops=1)
+                     Index Cond: ((email)::text = 'user4242@load.test'::text)
+                     Buffers: shared hit=6
+               ->  Index Scan using idx_subscriptions_user_created on subscriptions s  (cost=0.42..15.51 rows=5 width=33) (actual time=0.014..0.016 rows=5 loops=1)
+                     Index Cond: (user_id = u.id)
+                     Buffers: shared hit=8
+         ->  Index Scan using repositories_pkey on repositories r  (cost=0.28..0.30 rows=1 width=39) (actual time=0.002..0.002 rows=1 loops=5)
+               Index Cond: (id = s.repository_id)
+               Buffers: shared hit=15
+ Planning:
+   Buffers: shared hit=44
+ Planning Time: 0.494 ms
+ Execution Time: 0.131 ms
+(21 rows)
+
+== SubscriptionRepository.Delete (SC-6, SC-2)
+                                                               QUERY PLAN                                                               
+----------------------------------------------------------------------------------------------------------------------------------------
+ Delete on subscriptions  (cost=0.42..8.44 rows=0 width=0) (actual time=0.022..0.022 rows=0 loops=1)
+   Buffers: shared hit=5
+   ->  Index Scan using subscriptions_pkey on subscriptions  (cost=0.42..8.44 rows=1 width=6) (actual time=0.016..0.016 rows=1 loops=1)
+         Index Cond: (id = '21209'::bigint)
+         Buffers: shared hit=4
+ Planning Time: 0.055 ms
+ Execution Time: 0.040 ms
+(7 rows)
+

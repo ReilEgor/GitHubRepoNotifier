@@ -1,0 +1,1 @@
+{"goroutines":59,"postgres_pool":{"max_conns":8,"total_conns":4,"acquired_conns":0,"idle_conns":4,"acquire_count":969,"acquire_ms":19.149,"empty_acquire_count":4,"empty_acquire_wait_ms":18.434,"canceled_acquire_count":0}}

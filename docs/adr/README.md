@@ -22,3 +22,4 @@
 | [0016](0016-web-page-served-by-subscription-from-embedded-static.md) | Веб-сторінку віддає subscription як статику, зібрану з TypeScript і вшиту в бінарник | approved |
 | [0017](0017-load-runs-with-k6-against-local-compose.md) | Навантаження відтворює k6 проти локального Docker Compose з фіксованими ресурсами й реальним GitHub | approved |
 | [0018](0018-profiler-on-a-separate-internal-port.md) | Профайлер працює на окремому внутрішньому порту й за замовчуванням вимкнений | approved |
+| [0019](0019-github-client-extracted-into-a-separate-module.md) | Клієнт GitHub винесено з tracking в окремий модуль `libs/githubclient` | approved |

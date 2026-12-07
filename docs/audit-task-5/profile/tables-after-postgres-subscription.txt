@@ -1,0 +1,31 @@
+== tables: live and dead rows, sequential and index scans, size with indexes
+          table_name          | live_rows | dead_rows | seq_scan | seq_tup_read | idx_scan | total_size 
+------------------------------+-----------+-----------+----------+--------------+----------+------------
+ outbox_messages              |   1002256 |         0 |        2 |            0 |        1 | 341 MB
+ repositories                 |      2212 |        78 |        2 |            0 |   514198 | 520 kB
+ schema_migrations            |         1 |         0 |       29 |           25 |        0 | 24 kB
+ schema_migrations_background |         1 |         0 |        5 |            1 |        0 | 24 kB
+ subscription_sagas           |    101270 |         0 |        1 |            0 |        1 | 11 MB
+ subscriptions                |    500841 |       488 |        7 |      1000000 |     5759 | 134 MB
+ users                        |    101262 |         0 |        2 |            0 |   505824 | 16 MB
+(7 rows)
+
+== indexes: scans and size
+          table_name          |               index_name                | idx_scan | idx_tup_read |  size   
+------------------------------+-----------------------------------------+----------+--------------+---------
+ outbox_messages              | idx_outbox_messages_status              |        0 |            0 | 6336 kB
+ outbox_messages              | outbox_messages_pkey                    |        1 |            1 | 21 MB
+ repositories                 | repositories_full_name_key              |     1263 |         1052 | 168 kB
+ repositories                 | repositories_pkey                       |   512935 |       513015 | 64 kB
+ schema_migrations            | schema_migrations_pkey                  |        0 |            0 | 16 kB
+ schema_migrations_background | schema_migrations_background_pkey       |        0 |            0 | 16 kB
+ subscription_sagas           | subscription_sagas_pkey                 |        1 |            1 | 2232 kB
+ subscriptions                | idx_subscriptions_repository_id         |      146 |          216 | 4176 kB
+ subscriptions                | idx_subscriptions_user_created          |     2248 |        10657 | 19 MB
+ subscriptions                | subscriptions_pkey                      |     1051 |         1051 | 11 MB
+ subscriptions                | subscriptions_token_key                 |     1052 |         1052 | 37 MB
+ subscriptions                | subscriptions_user_id_repository_id_key |     1262 |            0 | 15 MB
+ users                        | users_email_key                         |     3364 |         2102 | 7024 kB
+ users                        | users_pkey                              |   502460 |       502460 | 2232 kB
+(14 rows)
+
