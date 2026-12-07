@@ -10,7 +10,7 @@
 |---|---|---|---|:-:|:-:|:-:|
 | 1 | Код відформатовано | `golangci-lint fmt`: `gofumpt`, `gci`, `golines` | `fmt-check` | ✔ | | ✔ |
 | 2 | Лінтер і статичний аналіз (разом із файлами під тегом `integration`) | `golangci-lint run --build-tags integration` | `lint` | ✔ | | ✔ |
-| 3 | Межі шарів дотримано | `go-arch-lint check` | `arch` | ✔ | | ✔ |
+| 3 | Межі шарів дотримано; бібліотека в `libs/` не залежить від драйверів сховищ і модулів репозиторію | `go-arch-lint check`; `go list -m all` бібліотеки | `arch` | ✔ | | ✔ |
 | 4 | Модульні тести з детектором гонок, без Docker | `go test -race` | `unit` | | ✔ | ✔ |
 | 5 | Усі сервіси збираються | `go build` | `build` | | ✔ | ✔ |
 | 6 | Інтеграційні тести на справжньому PostgreSQL | `go test -tags integration` + Testcontainers | `test-integration` | | | ✔ |
@@ -22,7 +22,7 @@
 
 `make check` запускає перевірки 1–5 і 11, тобто все, що не потребує Docker. `make test` запускає всі рівні тестів: `unit`, `test-integration` і `e2e` (потрібні Docker і Node.js); швидкий прогін без Docker — `make unit`. Перевірки 6–8 і 10 потребують запущеного Docker і виконуються в CI; локально їх запускають вручну тією самою командою. Рішення — [ADR-0008](../docs/adr/0008-environment-and-integration-tests.md).
 
-Перевірки 1–4 виконуються окремо в кожному модулі (`shared`, `services/subscription`, `services/tracking`, `services/notification`): у кожного свій `go.mod` і свій `.go-arch-lint.yml`. Конфігурація лінтера одна — `.golangci.yml` у корені.
+Перевірки 1–4 виконуються окремо в кожному модулі (`shared`, `libs/githubclient`, `services/subscription`, `services/tracking`, `services/notification`): у кожного свій `go.mod` і свій `.go-arch-lint.yml`. Конфігурація лінтера одна — `.golangci.yml` у корені.
 
 Швидкі перевірки стоять на коміті, повільні — на відправленні, а ті, що потребують Docker, — у CI. CI повторює все на чистому середовищі.
 

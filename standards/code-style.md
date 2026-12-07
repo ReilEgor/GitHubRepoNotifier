@@ -1,6 +1,6 @@
 # Стиль коду
 
-Правила написання коду в усіх модулях: `services/subscription`, `services/tracking`, `services/notification`, `shared`.
+Правила написання коду в усіх модулях: `services/subscription`, `services/tracking`, `services/notification`, `shared`, `libs/githubclient`.
 
 Позначка **[авто]** означає, що правило перевіряє інструмент і порушення блокує коміт. Решту перевіряє рецензент.
 
