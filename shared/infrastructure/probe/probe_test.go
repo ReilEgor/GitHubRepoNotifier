@@ -43,7 +43,7 @@ func TestNewHandler(t *testing.T) {
 			path:       "/version",
 			wantStatus: http.StatusOK,
 			wantKey:    "version",
-			wantValue:  "abc123",
+			wantValue:  "not-the-commit",
 		},
 		{
 			name:       "error - unknown path",
